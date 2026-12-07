@@ -20,6 +20,27 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Supabase integration
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in
+`.env.local`, using `.env.example` as a placeholder reference. `.env.local` is
+ignored by Git. Configure the same variables in Vercel before deployment.
+
+- Browser components: use `createClient` from `@/lib/supabase/client`.
+- Server Components, Server Actions and Route Handlers: await `createClient`
+  from `@/lib/supabase/server`.
+- `src/proxy.ts` refreshes sessions and preserves response cookies and cache
+  headers. It does not yet restrict routes or implement inactivity logout.
+
+Only the publishable key is used. Never add a secret key or database password
+to browser code or public environment variables.
+
+Automatic RLS and API grants were disabled when the cloud project was created.
+During database development, explicitly enable Row Level Security, define
+ownership policies, and grant only the required schema/table permissions.
+Receipt storage will also require private buckets and explicit Storage policies.
+This integration does not create tables, policies, grants, buckets or auth pages.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
