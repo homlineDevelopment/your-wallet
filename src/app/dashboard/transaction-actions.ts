@@ -15,8 +15,8 @@ async function verifiedBank(bankId: string) {
   const bank = await supabase.from("banks").select("id").eq("id", bankId).eq("user_id", user.id).is("archived_at", null).maybeSingle();
   return bank.error || !bank.data ? null : { supabase, userId: user.id };
 }
-const unavailable = { ok: false as const, message: "This bank is unavailable. Sign in again or return to My Wallets." };
-const conflict = { ok: false as const, message: "This transaction changed or was deleted. Close this dialog, refresh the bank and try again." };
+const unavailable = { ok: false as const, message: "This wallet is unavailable. Sign in again or return to My Wallets." };
+const conflict = { ok: false as const, message: "This transaction changed or was deleted. Close this dialog, refresh the wallet and try again." };
 
 export async function saveTransaction(input: TransactionInput): Promise<MutationResult> {
   const parsed = validateTransaction(input, indianToday());
@@ -54,7 +54,7 @@ export async function saveTransaction(input: TransactionInput): Promise<Mutation
     }
     revalidatePath("/dashboard");
     return { ok: true };
-  } catch { return { ok: false, message: "The connection was interrupted. Retry this submission or refresh the bank to check whether it was saved." }; }
+  } catch { return { ok: false, message: "The connection was interrupted. Retry this submission or refresh the wallet to check whether it was saved." }; }
 }
 
 export async function deleteTransaction(input: { bankId: string; transactionId: string; updatedAt: string }): Promise<MutationResult> {
@@ -75,5 +75,5 @@ export async function deleteTransaction(input: { bankId: string; transactionId: 
     }
     revalidatePath("/dashboard");
     return { ok: true };
-  } catch { return { ok: false, message: "Unable to reach your records. Retry or refresh the bank to check whether the transaction was deleted." }; }
+  } catch { return { ok: false, message: "Unable to reach your records. Retry or refresh the wallet to check whether the transaction was deleted." }; }
 }

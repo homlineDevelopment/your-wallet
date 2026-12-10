@@ -54,9 +54,9 @@ export default function DashboardSidebar({ collapsed, open, onCollapse, onClose,
       <aside ref={panelRef} id="dashboard-sidebar" aria-label="Dashboard navigation"
         className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-forest text-paper/80 transition-[width,transform] duration-300 lg:sticky lg:top-0 lg:h-dvh ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"} ${collapsed ? "w-64 lg:w-[78px]" : "w-64"}`}>
         <div className="flex h-16 shrink-0 items-center justify-between px-5">
-          <Link href="/" aria-label="Ente Wallet Home" className="flex items-center gap-3">
+          <Link href="/" aria-label="Your Wallet Home" className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold font-display text-lg font-semibold text-forest">E</span>
-            <span className={`font-display text-xl text-paper ${collapsed ? "lg:hidden" : ""}`}>Ente Wallet</span>
+            <span className={`font-display text-xl text-paper ${collapsed ? "lg:hidden" : ""}`}>Your Wallet</span>
           </Link>
           <button ref={closeRef} type="button" className="lg:hidden" onClick={onClose} aria-label="Close menu"><X size={20} /></button>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { CircleAlert, X, Landmark, Info } from "lucide-react";
+import { CircleAlert, X, Wallet, Info } from "lucide-react";
 import TextField from "@/components/ui/TextField";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { createBank } from "@/app/dashboard/actions";
@@ -68,7 +68,7 @@ export default function CreateBankDialog({ ownerAge, onClose, onCreated }: Props
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
     }}>
     <div className="mb-5 flex items-center justify-between border-b border-white/10 pb-4">
-      <h2 id="create-bank-title" className="flex items-center gap-2 text-sm font-semibold"><Landmark size={15} className="text-zinc-400" />Create Wallet</h2>
+      <h2 id="create-bank-title" className="flex items-center gap-2 text-sm font-semibold"><Wallet size={15} className="text-zinc-400" />Create Wallet</h2>
       <button type="button" disabled={pending} aria-label="Close Create Wallet dialog" onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-foreground disabled:opacity-40"><X size={17} /></button>
     </div>
     <p id="create-bank-description" className="mb-5 text-xs leading-relaxed text-zinc-400">A private space for your income and expenses. Give it a name that makes sense to you.</p>

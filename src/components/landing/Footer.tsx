@@ -18,8 +18,8 @@ export default function Footer() {
           </nav>
         </div>
         <div className="mt-10 border-t border-forest/10 pt-6 text-xs leading-relaxed text-ink/55">
-          <p>© {new Date().getFullYear()} Ente Wallet. All rights reserved.</p>
-          <p className="mt-1">Disclaimer: Ente Wallet is a personal financial management tool. It is not a bank, financial institution or financial advisor, and does not hold or transfer funds. Figures shown are illustrative.</p>
+          <p>© {new Date().getFullYear()} Your Wallet. All rights reserved.</p>
+          <p className="mt-1">Disclaimer: Your Wallet is a personal financial management tool. It is not a bank, financial institution or financial advisor, and does not hold or transfer funds. Figures shown are illustrative.</p>
         </div>
       </Container>
     </footer>

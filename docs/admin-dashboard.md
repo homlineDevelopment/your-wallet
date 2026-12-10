@@ -1,3 +1,10 @@
+# Current wallet dashboard
+
+The user-only administration screen and permanent account/wallet deletion flows
+supersede the earlier dashboard UI described below. Follow
+[Wallet and account management](wallet-account-management.md) for the additional
+migration, password reset email template, and current behavior.
+
 # Ente Bank admin dashboard
 
 The full dashboard is implemented at `/admin/dashboard`. **No live database

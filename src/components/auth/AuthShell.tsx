@@ -18,6 +18,6 @@ export default function AuthShell({ children, premium = false }: { children: Rea
         <p className={`${styles.tagline} mt-6 text-center text-[10px] text-zinc-500`}>My Money. My Records. My Control.</p>
       </div>
     </main>
-    <footer className={`${styles.footer} px-4 pb-5 text-center text-[10px] text-zinc-600`}>Ente Wallet is a personal finance tool, not a bank.</footer>
+    <footer className={`${styles.footer} px-4 pb-5 text-center text-[10px] text-zinc-600`}>Your Wallet is a personal finance tool, not a bank.</footer>
   </div>;
 }

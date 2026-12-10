@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AuthShell from "@/components/auth/AuthShell";
 import LoginForm from "@/components/auth/LoginForm";
 
-export const metadata: Metadata = { title: "Sign in — Ente Wallet" };
+export const metadata: Metadata = { title: "Sign in — Your Wallet" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status } = await searchParams;

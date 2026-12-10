@@ -14,7 +14,7 @@ export function Logo({ light = false, href = "#home" }: { light?: boolean; href?
       <span className="grid h-9 w-9 place-items-center">
         <EnteMark size={36} />
       </span>
-      <span className={`font-display text-xl tracking-tight ${light ? "text-paper" : "text-forest"}`}>Ente Wallet</span>
+      <span className={`font-display text-xl tracking-tight ${light ? "text-paper" : "text-forest"}`}>Your Wallet</span>
     </Link>
   );
 }

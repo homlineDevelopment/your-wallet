@@ -10,7 +10,7 @@ import MyBanks from "@/components/banks/MyBanks";
 import BankHeader from "@/components/banks/BankHeader";
 import BankWorkspace from "@/components/finance/BankWorkspace";
 
-export const metadata: Metadata = { title: "My Wallets — Ente Wallet" };
+export const metadata: Metadata = { title: "My Wallets — Your Wallet" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bank?: string; page?: string; tab?: string }> }) {
   const { supabase, user, role } = await requireActiveAccount();

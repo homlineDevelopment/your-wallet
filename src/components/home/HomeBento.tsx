@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Check, Landmark, LockKeyhole, Plus, ShieldCheck } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Check, Wallet, LockKeyhole, Plus, ShieldCheck } from "lucide-react";
 import styles from "./HomeBento.module.css";
 
 function FeatureCard({ title, description, icon, className, children }: {
@@ -24,7 +24,7 @@ function BankIllustration() {
       <div className="mb-3 flex items-center justify-between border-b border-white/5 pb-2 text-[9px] uppercase tracking-[0.14em] text-zinc-500"><span>My Wallets</span><Plus size={11} /></div>
       <div className="space-y-1.5">
         {["Personal", "Business", "Family"].map((name, index) => <div key={name} className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 ${index === 0 ? "border-white/10 bg-white/[0.045]" : "border-white/5 bg-white/[0.015]"}`}>
-          <Landmark size={12} strokeWidth={1.5} className="text-zinc-500" /><span className="text-[10px] text-zinc-300">{name}</span><LockKeyhole size={10} className="ml-auto text-zinc-600" />
+          <Wallet size={12} strokeWidth={1.5} className="text-zinc-500" /><span className="text-[10px] text-zinc-300">{name}</span><LockKeyhole size={10} className="ml-auto text-zinc-600" />
         </div>)}
       </div>
     </div>
@@ -68,7 +68,7 @@ function PrivacyIllustration() {
 export default function HomeBento() {
   return <section aria-labelledby="home-features-title" className={`${styles.reveal} ${styles.bento} grid grid-cols-1 gap-3 sm:grid-cols-12`}>
     <h2 id="home-features-title" className="sr-only">A clearer view of your finances</h2>
-    <FeatureCard title="Multiple private wallets." description="Separate spaces for personal, business and family finances." icon={<Landmark size={15} strokeWidth={1.6} />} className="sm:col-span-7 md:grid md:grid-cols-[1fr_0.9fr] md:items-center md:gap-5">
+    <FeatureCard title="Multiple private wallets." description="Separate spaces for personal, business and family finances." icon={<Wallet size={15} strokeWidth={1.6} />} className="sm:col-span-7 md:grid md:grid-cols-[1fr_0.9fr] md:items-center md:gap-5">
       <BankIllustration />
     </FeatureCard>
     <FeatureCard title="Every in. Every out." description="A simple record of income and expenses, as life happens." icon={<ArrowUpRight size={15} />} className="sm:col-span-5">

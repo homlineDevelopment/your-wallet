@@ -32,8 +32,8 @@ export default function Home() {
 
     <footer className="border-t border-white/10">
       <div className={`${styles.footer} mx-auto flex max-w-5xl flex-col gap-2 px-4 py-5 text-[10px] leading-relaxed text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6`}>
-        <p className="shrink-0">© {new Date().getFullYear()} Ente Wallet</p>
-        <p className="max-w-lg sm:text-right">Ente Wallet is a personal financial management application, not an actual banking institution. It does not hold or transfer money.</p>
+        <p className="shrink-0">© {new Date().getFullYear()} Your Wallet</p>
+        <p className="max-w-lg sm:text-right">Your Wallet is a personal financial management application, not an actual banking institution. It does not hold or transfer money.</p>
       </div>
     </footer>
   </div>;

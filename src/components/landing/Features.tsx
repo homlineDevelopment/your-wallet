@@ -8,7 +8,7 @@ const features = [
   { icon: FileBarChart, title: "Financial reports", text: "Generate clear monthly and yearly summaries of where your money came from and went." },
   { icon: ChartNoAxesCombined, title: "Visual analytics", text: "Trends and category breakdowns that make patterns obvious at a glance." },
   { icon: PiggyBank, title: "Budget & savings management", text: "Set limits and goals, then watch your progress build over time." },
-  { icon: ShieldCheck, title: "Private financial records", text: "Your records belong to you. Ente Wallet is built around personal privacy." },
+  { icon: ShieldCheck, title: "Private financial records", text: "Your records belong to you. Your Wallet is built around personal privacy." },
 ];
 
 export default function Features() {

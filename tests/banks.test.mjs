@@ -107,7 +107,7 @@ test("failed optional age update reports a saved bank and an explicit warning", 
   const { actions } = fixture({ ageFailure: true });
   const result = await actions.createBank({ ...input, age: "25" });
   assert.equal(result.ok, true);
-  assert.match(result.warning, /bank was created.*age could not be saved/);
+  assert.match(result.warning, /wallet was created.*age could not be saved/);
 });
 
 test("database errors are sanitized and do not trigger a profile update", async () => {

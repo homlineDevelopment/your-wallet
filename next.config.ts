@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Optional isolated output for local checks while the dev server is running.
+  distDir: process.env.NEXT_BUILD_DIR || ".next",
   async headers() {
     return [{ source: "/auth/recovery", headers: [
       { key: "Cache-Control", value: "private, no-store" },

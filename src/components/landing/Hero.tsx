@@ -13,7 +13,7 @@ export default function Hero() {
             Take command of every <em className="text-gold">rupee</em> you earn and spend.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/70">
-            Ente Wallet is a personal finance portal for recording income and expenses, organising money into folders and turning your records into clear reports.
+            Your Wallet is a personal finance portal for recording income and expenses, organising money into folders and turning your records into clear reports.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Button href="/register">Get Started <ArrowRight size={16} className="transition group-hover:translate-x-1" /></Button>
