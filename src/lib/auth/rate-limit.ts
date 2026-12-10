@@ -14,8 +14,11 @@ export async function allowAuth(action: string, identifier: string): Promise<boo
   const keys = [`auth:${action}:ip:${hash(ip)}`, `auth:${action}:id:${hash(identifier.toLowerCase())}`];
   const limits = action === "register" ? [10, 3] : action === "admin-read" ? [600, 240] : action === "admin-write" ? [60, 20] : [40, 8];
   const windowSeconds = action === "admin-read" || action === "admin-write" ? 60 : 900;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // The Vercel Upstash integration injects KV_* names. Keep support for
+  // standalone Upstash settings, and never mix credentials from two pairs.
+  const standalone = Boolean(process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_TOKEN);
+  const url = standalone ? process.env.UPSTASH_REDIS_REST_URL : process.env.KV_REST_API_URL;
+  const token = standalone ? process.env.UPSTASH_REDIS_REST_TOKEN : process.env.KV_REST_API_TOKEN;
   if (url && token) {
     try {
       const counts = await Promise.all(keys.map(async key => {

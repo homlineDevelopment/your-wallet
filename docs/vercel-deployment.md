@@ -14,6 +14,11 @@ environment, then redeploy:
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — production authentication
   deliberately fails closed without the shared rate limiter
 
+When using Vercel's Upstash integration, its automatically supplied
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` pair is also supported. Connect the
+resource to Production and redeploy. Do not use the read-only token: the limiter
+must atomically increment and expire counters. Configure one complete pair.
+
 Local `.env.local` values are not committed or automatically uploaded. Public
 `NEXT_PUBLIC_` settings are included at build time, so changing them requires a
 new deployment. Never prefix the Supabase secret or Redis token with `NEXT_PUBLIC_`.

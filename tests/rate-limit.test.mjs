@@ -5,15 +5,16 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-function fixture({ production = false, redis = false } = {}) {
+function fixture({ production = false, redis = false, kv = false, redisResult = 1, redisFailure = false, env = {} } = {}) {
   const calls = [];
   let now = 1000000;
   const exports = {};
   const dependencies = { "server-only": {}, "node:crypto": { createHash }, "next/headers": { headers: async () => ({ get: () => null }) } };
   const js = ts.transpileModule(fs.readFileSync("src/lib/auth/rate-limit.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(js, { exports, Date: class extends Date { static now() { return now; } },
-    process: { env: { NODE_ENV: production ? "production" : "development", ...(redis ? { UPSTASH_REDIS_REST_URL: "https://redis.invalid", UPSTASH_REDIS_REST_TOKEN: "test-only" } : {}) } },
-    AbortSignal, fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ result: 1 }) }; },
+    process: { env: { NODE_ENV: production ? "production" : "development", ...(redis ? { UPSTASH_REDIS_REST_URL: "https://redis.invalid", UPSTASH_REDIS_REST_TOKEN: "test-only" } : {}),
+      ...(kv ? { KV_REST_API_URL: "https://vercel-redis.invalid", KV_REST_API_TOKEN: "test-only" } : {}), ...env } },
+    AbortSignal, fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); if (redisFailure) throw Error("Redis unavailable"); return { ok: true, json: async () => ({ result: redisResult }) }; },
     require: name => dependencies[name] });
   return { ...exports, calls, advance: milliseconds => { now += milliseconds; } };
 }
@@ -42,4 +43,19 @@ test("production authentication and administration fail closed without Redis", a
   const f = fixture({ production: true });
   assert.equal(await f.allowAuth("login", "operator"), false);
   assert.equal(await f.allowAuth("admin-write", "operator"), false);
+});
+
+test("Vercel KV credentials enable production signup while retaining remote limits and fail-closed behavior", async () => {
+  const allowed = fixture({ production: true, kv: true });
+  assert.equal(await allowed.allowAuth("register", "member@example.invalid"), true);
+  assert.equal(allowed.calls.length, 2);
+  assert.ok(allowed.calls.every(call => call.at(-1) === "900"));
+  assert.equal(await fixture({ production: true, kv: true, redisResult: 4 }).allowAuth("register", "member@example.invalid"), false);
+  assert.equal(await fixture({ production: true, kv: true, redisFailure: true }).allowAuth("register", "member@example.invalid"), false);
+});
+
+test("an incomplete explicit Upstash pair is never combined with a Vercel KV token", async () => {
+  const f = fixture({ production: true, kv: true, env: { UPSTASH_REDIS_REST_URL: "https://other-redis.invalid" } });
+  assert.equal(await f.allowAuth("register", "member@example.invalid"), false);
+  assert.equal(f.calls.length, 0);
 });
