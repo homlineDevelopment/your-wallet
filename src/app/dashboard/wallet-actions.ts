@@ -1,0 +1,19 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireActiveAccount } from "@/lib/auth/roles";
+import { validUuid } from "@/lib/finance/validation";
+import { allowAuth } from "@/lib/auth/rate-limit";
+
+export async function deleteWallet(input: { walletId: string; confirmed: boolean }) {
+  const { supabase, user } = await requireActiveAccount();
+  if (!input || !validUuid(input.walletId) || input.confirmed !== true)
+    return { ok: false, message: "Confirm which wallet you want to delete." };
+  if (!await allowAuth("wallet-delete", user.id)) return { ok: false, message: "Too many requests. Try again shortly." };
+  try {
+    const result = await supabase.rpc("delete_own_wallet", { p_wallet_id: input.walletId });
+    if (result.error) return { ok: false, message: "Wallet could not be deleted. Refresh and try again." };
+  } catch { return { ok: false, message: "Connection interrupted. Refresh to check whether the wallet was deleted." }; }
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Wallet and its records deleted." };
+}

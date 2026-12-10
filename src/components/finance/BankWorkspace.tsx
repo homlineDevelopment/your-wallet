@@ -1,0 +1,47 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, Landmark, Loader2, Minus, Plus, RefreshCw } from "lucide-react";
+import type { BankRecord } from "@/components/banks/MyBanks";
+import BankHeader from "@/components/banks/BankHeader";
+import type { BankSnapshot, TransactionRecord, TransactionType } from "@/lib/finance/types";
+import FinancialCards from "./FinancialCards";
+import TransactionDialog from "./TransactionDialog";
+import DeleteTransactionDialog from "./DeleteTransactionDialog";
+import TransactionHistory from "./TransactionHistory";
+import FinancialSummary from "./FinancialSummary";
+
+type Modal = { mode: "add"; type: TransactionType } | { mode: "edit" | "delete"; transaction: TransactionRecord };
+export default function BankWorkspace({ bank, username, snapshot, today, tab }: {
+  bank: BankRecord; username: string; snapshot: BankSnapshot | null; today: string; tab: "transactions" | "summary";
+}) {
+  const router = useRouter();
+  const [modal, setModal] = useState<Modal | null>(null);
+  const [notice, setNotice] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  // Mutations already refresh this page through revalidatePath in the action.
+  function refreshed(message: string) { setModal(null); setNotice(message); }
+  function open(value: Modal) { setNotice(""); setModal(value); }
+  const tabHref = (value: string) => `/dashboard?bank=${bank.id}&tab=${value}`;
+  return <div className="flex min-h-dvh flex-col">
+    <BankHeader username={username} />
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-9" aria-busy={refreshing}>
+      <Link href="/dashboard" className="mb-5 inline-flex min-h-10 items-center gap-1.5 text-xs text-zinc-400 hover:text-foreground"><ArrowLeft size={14} />My Wallets</Link>
+      <div className="mb-6 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-400"><Landmark size={18} /></span><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Private wallet · INR</p><h1 className="mt-1 break-words text-2xl font-semibold tracking-tight">{bank.name}</h1></div></div><button type="button" onClick={() => startRefresh(() => router.refresh())} disabled={refreshing} aria-label="Refresh wallet records" title="Refresh wallet records" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 text-zinc-500 hover:bg-white/5 hover:text-zinc-200 disabled:opacity-50"><RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /></button></div>
+      <nav aria-label="Wallet views" className="mb-6 flex gap-1 border-b border-white/10">{(["transactions", "summary"] as const).map(value => <Link key={value} href={tabHref(value)} scroll={false} aria-current={tab === value ? "page" : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-4 text-xs font-medium transition ${tab === value ? "border-zinc-200 text-foreground" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}>{value === "transactions" ? "Transactions" : "Summary"}</Link>)}</nav>
+      {notice && <p role="status" className="notice-info mb-5"><Check size={15} className="shrink-0 text-emerald-400" />{notice}{refreshing && <Loader2 size={13} className="ml-auto shrink-0 animate-spin" />}</p>}
+      {!snapshot ? <div role="alert" className="rounded-2xl border border-rose-500/20 bg-zinc-900/40 p-8 text-center"><p className="text-sm text-zinc-300">Your financial records could not be loaded.</p><p className="mt-2 text-xs text-zinc-500">Totals are unavailable until all records can be read.</p><button type="button" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())} className="btn-secondary mt-5">Try again</button></div> : <div className="space-y-6">
+        <FinancialCards report={snapshot.report} />
+        {tab === "transactions" ? <>
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3"><button type="button" disabled={refreshing} onClick={() => open({ mode: "add", type: "Income" })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"><Plus size={16} />Add Money</button><button type="button" disabled={refreshing} onClick={() => open({ mode: "add", type: "Expense" })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/25 disabled:opacity-50"><Minus size={16} />Add Expense</button></div>
+          <TransactionHistory bankId={bank.id} snapshot={snapshot} disabled={refreshing} onEdit={transaction => open({ mode: "edit", transaction })} onDelete={transaction => open({ mode: "delete", transaction })} />
+        </> : <FinancialSummary report={snapshot.report} today={today} />}
+      </div>}
+    </main>
+    <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-5 text-[10px] text-zinc-600 sm:px-6"><span>My Money. My Records. My Control.</span><span>Recorded cash flow · INR · Asia/Kolkata</span></footer>
+    {modal?.mode === "delete" ? <DeleteTransactionDialog bankId={bank.id} transaction={modal.transaction} onClose={() => setModal(null)} onDeleted={() => refreshed("Transaction deleted.")} />
+      : modal && <TransactionDialog bankId={bank.id} type={modal.mode === "add" ? modal.type : modal.transaction.transaction_type} transaction={modal.mode === "edit" ? modal.transaction : undefined} today={today} onClose={() => setModal(null)} onSaved={() => refreshed(modal.mode === "edit" ? "Transaction updated." : "Transaction saved.")} />}
+  </div>;
+}

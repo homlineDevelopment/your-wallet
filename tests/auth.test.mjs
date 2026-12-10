@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+function load(file, mocks = {}) {
+  const exports = {};
+  const js = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(js, { exports, process, URL, require: name => { if (name in mocks) return mocks[name]; throw Error(name); } });
+  return exports;
+}
+const validation = load("src/lib/auth/validation.ts");
+test("server validation rejects malformed, oversized and privileged-shaped input", () => {
+  assert.equal(validation.validProfile("Alice", "alice_1"), true);
+  for (const username of ["Admin", "a", "abc-def", "a".repeat(31), { role: "admin" }]) assert.equal(validation.validProfile("Alice", username), false);
+  assert.equal(validation.validProfile("x".repeat(121), "alice"), false);
+  assert.equal(validation.validEmail("a@example.com"), true);
+  assert.equal(validation.validEmail("a@b"), false);
+  assert.equal(validation.validPassword("StrongPass1!"), true);
+  for (const value of ["short", "alllowercase1!", "NOLOWERCASE1!", "NoNumber!", "NoSymbol123", "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
+});
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE" } = {}) {
+  const calls = [];
+  const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
+  const supabase = { auth: {
+    signInWithPassword: async value => { calls.push(["password", value]); return { data: { user, session: {} }, error: authError ? {} : null }; },
+    signOut: async () => { calls.push(["logout"]); return { error: null }; },
+    signUp: async value => { calls.push(["signup", value]); return { data: {}, error: null }; },
+  } };
+  const actions = load("src/app/auth/actions.ts", {
+    "next/navigation": { redirect: path => { throw { redirect: path }; } },
+    "@/lib/supabase/server": { createClient: async () => supabase },
+    "@/lib/supabase/admin": { createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: resolved ? { user_id: user.id } : null }) }) }) }), auth: { admin: { getUserById: async () => ({ data: { user: { email: "private@example.com" } } }) } } }) },
+    "@/lib/auth/rate-limit": { allowAuth: async () => !limited },
+    "@/lib/auth/validation": validation,
+    "@/lib/auth/profile": { ensureProfile: async () => profile },
+    "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleError) throw new Error("Unavailable"); return { role, status }; } },
+  });
+  return { actions, calls };
+}
+test("username email stays server-side and successful login redirects", async () => {
+  const { actions, calls } = fixture();
+  await assert.rejects(actions.login({ identifier: "alice", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
+  assert.equal(calls[0][1].email, "private@example.com");
+});
+test("unknown usernames cannot authenticate even if dummy email has an account", async () => {
+  const { actions, calls } = fixture({ resolved: false });
+  const result = await actions.login({ identifier: "missing", password: "StrongPass1!" });
+  assert.match(result.message, /Unable to sign in/);
+  assert.ok(calls.some(c => c[0] === "logout"));
+});
+test("unverified and invalid-password logins receive the same generic error", async () => {
+  const a = await fixture({ verified: false }).actions.login({ identifier: "alice", password: "StrongPass1!" });
+  const b = await fixture({ authError: true }).actions.login({ identifier: "alice", password: "StrongPass1!" });
+  assert.equal(a.message, b.message);
+});
+test("rate limits stop credentials before Supabase lookup or password calls", async () => {
+  const { actions, calls } = fixture({ limited: true });
+  assert.match((await actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable/);
+  assert.equal(calls.length, 0);
+});
+test("verified users with missing or conflicting profiles can finish setup", async () => {
+  await assert.rejects(fixture({ profile: false }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/auth/complete-profile");
+});
+test("registration allowlists metadata and never creates a profile before verification", async () => {
+  const { actions, calls } = fixture();
+  await actions.register({ fullName: " Alice ", username: "alice", email: "a@example.com", password: "StrongPass1!", confirm: "StrongPass1!", role: "admin" });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice", username: "alice" });
+  assert.equal(calls.length, 1);
+});
+
+test("admin login uses the same username/email flow and redirects only from the database role", async () => {
+  for (const identifier of ["alice", "a@example.com"]) {
+    const f = fixture({ role: "ADMIN", profile: false });
+    await assert.rejects(f.actions.login({ identifier, password: "StrongPass1!" }), e => e.redirect === "/admin/dashboard");
+    assert.ok(f.calls.some(call => call[0] === "password"));
+    assert.ok(f.calls.some(call => call[0] === "role"));
+  }
+});
+
+test("injected login role does not elevate a USER and a failed role lookup fails closed", async () => {
+  await assert.rejects(fixture().actions.login({ identifier: "alice", password: "StrongPass1!", role: "ADMIN" }), e => e.redirect === "/dashboard");
+  assert.match((await fixture({ roleError: true }).actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable to sign in/);
+  const f = fixture({ verified: false, role: "ADMIN" });
+  assert.match((await f.actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable to sign in/);
+  assert.equal(f.calls.some(call => call[0] === "role"), false);
+});
+
+test("logout clears the existing local session and redirects to the common login", async () => {
+  const f = fixture({ role: "ADMIN" });
+  await assert.rejects(f.actions.logout(), e => e.redirect === "/login");
+  assert.ok(f.calls.some(call => call[0] === "logout"));
+});
+
+test("suspended users and admins cannot enter either dashboard after a valid password", async () => {
+  for (const role of ["USER", "ADMIN"]) {
+    await assert.rejects(fixture({ role, status: "SUSPENDED" }).actions.login({ identifier: "alice", password: "StrongPass1!" }), e => e.redirect === "/account-unavailable");
+  }
+});

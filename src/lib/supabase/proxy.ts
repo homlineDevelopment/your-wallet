@@ -27,8 +27,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Validate the token and refresh expiring sessions. Route authorization will
-  // be added with authentication; public pages remain accessible for now.
+  // Refresh expiring sessions. Protected pages independently authorize with getUser().
   await supabase.auth.getClaims();
 
   // Preserve refreshed cookies and the SDK's cache-control headers.

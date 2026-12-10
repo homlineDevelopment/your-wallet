@@ -1,0 +1,80 @@
+.dashboard {
+  min-height: 100svh;
+  background-color: #1e2220;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.015) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.015) 1px, transparent 1px);
+  background-size: 80px 80px;
+  color: #f1f4f1;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+.dashboard > div { min-width: 0; }
+.dashboard header { background: #1e2220; border-color: rgb(255 255 255 / 0.08); backdrop-filter: none; }
+.dashboard header > div { height: 72px; max-width: 1200px; }
+.dashboard header a:first-child > span:first-child { border: 0; background: transparent; color: #edf2ee; }
+.dashboard header a:first-child > span:last-child { font-family: inherit; font-size: 19px; font-weight: 650; letter-spacing: -0.04em; }
+.dashboard header button { padding-inline: 12px; border: 1px solid rgb(255 255 255 / 0.13); border-radius: 10px; }
+.dashboard main { max-width: 1200px; padding-top: 36px; padding-bottom: 48px; min-width: 0; }
+.dashboard footer { max-width: 1200px; color: #939f96; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.dashboard h1 { font-family: inherit; font-size: clamp(28px, 3.5vw, 40px); font-weight: 600; line-height: 1.2; letter-spacing: -0.045em; }
+.dashboard h2 { letter-spacing: -0.015em; }
+.dashboard :global(.font-display) { font-family: inherit; }
+.dashboard :global(.text-zinc-400) { color: #adb7af; }
+.dashboard :global(.text-zinc-500) { color: #a2ada5; }
+.dashboard :global(.text-zinc-600) { color: #929e96; }
+.dashboard :global(.text-zinc-200), .dashboard :global(.text-foreground) { color: #f1f4f1; }
+.dashboard :global(.text-emerald-400), .dashboard :global(.text-cyan-400) { color: #69c281; }
+.dashboard :global(.bg-cyan-400\/60) { background-color: #69c281; }
+
+/* Retain the existing responsive grids and local table/chart scrolling. */
+.dashboard main :global(.rounded-2xl) {
+  background-color: #242925;
+  border-color: rgb(255 255 255 / 0.09);
+  border-radius: 16px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.dashboard main a:global(.group) { padding: 24px; transition: background-color 160ms, border-color 160ms; }
+.dashboard main a:global(.group):hover { background-color: #29322c; border-color: rgb(105 194 129 / 0.35); }
+.dashboard main a:global(.group) > div > span { color: #69c281; background-color: rgb(105 194 129 / 0.07); border-color: rgb(105 194 129 / 0.18); }
+.dashboard main a:global(.group) h2 { font-size: 16px; }
+.dashboard main a:global(.group) > span { color: #80cf95; }
+.dashboard nav[aria-label="Wallet views"] { gap: 8px; }
+.dashboard nav[aria-label="Wallet views"] a[aria-current="page"] { border-color: #69c281; color: #80cf95; }
+.dashboard :global(.btn-primary) { min-height: 48px; border: 1px solid transparent; border-radius: 10px; background: #237b3d; color: #f7fff8; font-size: 13px; font-weight: 600; box-shadow: none; }
+.dashboard :global(.btn-primary):hover:not(:disabled) { background: #278141; }
+.dashboard button:global(.bg-emerald-500\/15) { background: #237b3d; border-color: transparent; color: #f7fff8; border-radius: 10px; min-height: 48px; }
+.dashboard button:global(.bg-emerald-500\/15):hover:not(:disabled) { background: #278141; }
+.dashboard :global(.btn-secondary) { min-height: 44px; border-radius: 10px; border-color: rgb(255 255 255 / 0.13); background: rgb(255 255 255 / 0.025); color: #c6d0c9; }
+.dashboard :global(.btn-secondary):hover:not(:disabled) { background: rgb(255 255 255 / 0.06); color: #f1f4f1; }
+.dashboard button[aria-label="Refresh wallet records"], .dashboard button[title="Edit transaction"], .dashboard button[title="Delete transaction"] { min-width: 44px; min-height: 44px; }
+.dashboard button[aria-pressed="true"] { background-color: rgb(105 194 129 / 0.12); color: #80cf95; }
+.dashboard :global(.notice-info) { border-color: rgb(105 194 129 / 0.2); background-color: rgb(105 194 129 / 0.06); color: #b7ddbf; }
+.dashboard :global(.bank-dialog) { background: #242925; color: #f1f4f1; border-color: rgb(255 255 255 / 0.12); border-radius: 20px; box-shadow: 0 24px 80px rgb(0 0 0 / 0.3); }
+.dashboard :global(.bank-dialog) label { color: #b8c3ba; text-transform: none; letter-spacing: 0; }
+.dashboard :global(.bank-dialog) div:has(> input), .dashboard :global(.bank-dialog) input, .dashboard :global(.bank-dialog) select, .dashboard :global(.bank-dialog) textarea { background-color: #1c201e; color: #f1f4f1; border-radius: 10px; }
+.dashboard :global(.bank-dialog) div:has(> input) { min-height: 48px; }
+.dashboard :global(.bank-dialog) input::placeholder, .dashboard :global(.bank-dialog) textarea::placeholder { color: #819086; }
+.dashboard :global(.bank-dialog) div:has(> input):focus-within { border-color: #69c281; box-shadow: 0 0 0 3px rgb(105 194 129 / 0.12); }
+.dashboard :global(.bank-dialog) div:has(> input[aria-invalid="true"]) { border-color: #fb7185; }
+.dashboard :global(.bank-dialog) button[aria-label="Close dialog"], .dashboard :global(.bank-dialog) button[aria-label="Close Create Wallet dialog"] { min-width: 44px; min-height: 44px; }
+.dashboard :is(a, button, input, select, textarea):focus-visible { outline: 2px solid #80cf95; outline-offset: 3px; }
+
+@media (min-width: 1024px) {
+  .dashboard header > div { height: 80px; padding-inline: 40px; }
+  .dashboard main { padding: 48px 40px 64px; }
+  .dashboard footer { padding-inline: 40px; }
+}
+@media (max-width: 639px) {
+  .dashboard header > div { height: 64px; }
+  .dashboard header a:first-child > span:last-child { font-size: 17px; }
+  .dashboard main { padding-top: 28px; }
+  .dashboard main a:global(.group) { padding: 20px; }
+  .dashboard main > div:first-child:has(> button:global(.btn-primary)) { align-items: stretch; }
+  .dashboard main > div:first-child > button:global(.btn-primary) { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard main a:global(.group) { transition: none; }
+}

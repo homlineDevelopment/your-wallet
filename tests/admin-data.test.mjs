@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+
+const exports = {};
+const js = ts.transpileModule(fs.readFileSync("src/lib/admin/data.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+vm.runInNewContext(js, { exports, require: name => { if (name === "server-only") return {}; throw Error(name); } });
+const totals = { total_registered_users: 2, active_users: 1, suspended_users: 1, total_banks: 3, total_transactions: 9 };
+
+test("overview exposes only the fixed aggregate allowlist and fails instead of showing fake zeroes", async () => {
+  const client = { rpc: async name => ({ data: name === "admin_platform_overview" ? { ...totals, amount: "Private" } : [{ month: "2026-12-01", registrations: "2", balance: "Private" }], error: null }) };
+  const result = await exports.loadOverview(client);
+  assert.equal(JSON.stringify(result.overview), JSON.stringify(totals));
+  assert.equal(JSON.stringify(result.growth), JSON.stringify([{ month: "2026-12-01", registrations: 2 }]));
+  await assert.rejects(exports.loadOverview({ rpc: async () => ({ data: null, error: {} }) }), /unavailable/);
+  await assert.rejects(exports.loadOverview({ rpc: async name => ({ data: name === "admin_platform_overview" ? { ...totals, total_transactions: "9007199254740999" } : [] }) }), /Invalid platform count/);
+});
+
+test("user data is paginated through the identity-only RPC and strips unexpected financial fields", async () => {
+  const calls = [];
+  const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: [{ user_id: "uid", full_name: "Member", username: "member", email: "member@example.invalid", role: "USER", status: "ACTIVE", registered_at: "2026-12-01T00:00:00Z", email_verified: true, total_count: "30", balance: "Private", earnings: "Private" }], error: null }; } };
+  const result = await exports.loadUsers(client, { search: "member", role: "USER", status: "ACTIVE", page: 2 });
+  assert.equal(calls[0][0], "admin_list_users");
+  assert.equal(calls[0][1].p_offset, 20);
+  assert.equal(calls[0][1].p_limit, 20);
+  assert.equal(result[0].total_count, 30);
+  assert.equal("balance" in result[0], false);
+  assert.equal("earnings" in result[0], false);
+});

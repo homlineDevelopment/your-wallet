@@ -1,0 +1,44 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { headers } from "next/headers";
+
+const local = new Map<string, { count: number; until: number }>();
+const script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n";
+
+export async function allowAuth(action: string, identifier: string): Promise<boolean> {
+  const h = await headers();
+  // Set only to a header overwritten by your trusted reverse proxy.
+  const header = process.env.AUTH_TRUSTED_IP_HEADER;
+  const ip = header ? h.get(header)?.split(',')[0]?.trim() || "unknown" : "shared";
+  const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+  const keys = [`auth:${action}:ip:${hash(ip)}`, `auth:${action}:id:${hash(identifier.toLowerCase())}`];
+  const limits = action === "register" ? [10, 3] : action === "admin-read" ? [600, 240] : action === "admin-write" ? [60, 20] : [40, 8];
+  const windowSeconds = action === "admin-read" || action === "admin-write" ? 60 : 900;
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (url && token) {
+    try {
+      const counts = await Promise.all(keys.map(async key => {
+        const response = await fetch(url, { method: "POST", cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(["EVAL", script, "1", key, String(windowSeconds)]),
+        });
+        if (!response.ok) throw new Error("Rate limit unavailable");
+        const data = await response.json();
+        if (typeof data.result !== "number") throw new Error("Invalid rate limit response");
+        return data.result as number;
+      }));
+      return counts.every((n, i) => n <= limits[i]);
+    } catch { return false; }
+  }
+  // Distributed production deployments must fail closed without shared storage.
+  if (process.env.NODE_ENV === "production") return false;
+  const now = Date.now();
+  for (const [key, item] of local) if (item.until <= now) local.delete(key);
+  if (local.size > 10000) return false;
+  return keys.map((key, i) => {
+    const item = local.get(key) || { count: 0, until: now + windowSeconds * 1000 };
+    item.count++; local.set(key, item); return item.count <= limits[i];
+  }).every(Boolean);
+}

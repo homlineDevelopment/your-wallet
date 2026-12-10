@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-bebas), sans-serif;
 }
 
 body {
-  background: var(--background);
+  margin: 0;
+  min-height: 100dvh;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--background);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* Adapted from the reference's subtle technical grid. See THIRD_PARTY_NOTICES.md. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-position: center top;
+}
+
+body { isolation: isolate; }
+button:not(:disabled), a { cursor: pointer; }
+::selection { background: rgb(255 255 255 / 0.2); }
+:focus-visible { outline: 2px solid rgb(244 244 245 / 0.65); outline-offset: 4px; }
+/* The field wrapper already supplies a focus border/ring. Avoid an inner box. */
+.app-input:focus, .app-input:focus-visible { outline: none; }
+/* Keep browser autofill consistent with the dark field styling. */
+.app-input:autofill {
+  box-shadow: 0 0 0 1000px #09090b inset;
+  color: var(--foreground);
+}
+.app-input:-webkit-autofill,
+.app-input:-webkit-autofill:hover,
+.app-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #09090b inset;
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+}
+/* Use the application's single show/hide control instead of a second native one. */
+.app-input::-ms-reveal, .app-input::-ms-clear { display: none; }
+* { scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/10 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .auth-title {
+    @apply text-xl font-semibold tracking-tight text-foreground sm:text-2xl;
+  }
+  .auth-copy {
+    @apply mt-2 text-xs leading-relaxed text-zinc-400 sm:text-sm;
+  }
+  .auth-link {
+    @apply font-medium text-zinc-200 underline-offset-4 transition hover:text-white hover:underline;
+  }
+  .notice-error {
+    @apply flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-xs leading-relaxed text-rose-300;
+  }
+  .notice-info {
+    @apply flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs leading-relaxed text-zinc-300;
+  }
+}
+
+.bank-dialog {
+  width: min(100% - 24px, 420px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow-y: auto;
+}
+.bank-dialog::backdrop { background: rgb(0 0 0 / 0.75); backdrop-filter: blur(4px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
