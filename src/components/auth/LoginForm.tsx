@@ -17,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function validate({ identifier, password }: Values): Errors {
   const errors: Errors = {};
   const id = identifier.trim();
-  if (!id) errors.identifier = "Enter your username or email.";
+  if (!id) errors.identifier = "Enter your email address.";
   else if (id.includes("@") && !EMAIL_RE.test(id)) errors.identifier = "Enter a valid email address.";
   else if (!id.includes("@") && id.length < 3) errors.identifier = "Username must be at least 3 characters.";
   if (!password) errors.password = "Enter your password.";
@@ -69,7 +69,7 @@ export default function LoginForm({ message = "" }: { message?: string }) {
           </div>
         )}
         <TextField
-          id="identifier" name="identifier" label="Username or email" autoComplete="username"
+          id="identifier" name="identifier" label="Email address" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false}
           placeholder="you@example.com" icon={<User size={15} />} value={values.identifier}
           onChange={update("identifier")} error={errors.identifier}
         />

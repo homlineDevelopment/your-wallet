@@ -16,8 +16,8 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   assert.equal(validation.validProfile("x".repeat(121), "alice"), false);
   assert.equal(validation.validEmail("a@example.com"), true);
   assert.equal(validation.validEmail("a@b"), false);
-  assert.equal(validation.validPassword("StrongPass1!"), true);
-  for (const value of ["short", "alllowercase1!", "NOLOWERCASE1!", "NoNumber!", "NoSymbol123", "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
+  for (const value of ["StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
+  for (const value of ["short", "x".repeat(7), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
 function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE" } = {}) {
   const calls = [];
@@ -64,9 +64,39 @@ test("verified users with missing or conflicting profiles can finish setup", asy
 });
 test("registration allowlists metadata and never creates a profile before verification", async () => {
   const { actions, calls } = fixture();
-  await actions.register({ fullName: " Alice ", username: "alice", email: "a@example.com", password: "StrongPass1!", confirm: "StrongPass1!", role: "admin" });
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice", username: "alice" });
+  await actions.register({ fullName: " Alice ", username: { role: "admin" }, email: "A@example.com", password: "abcdefgh", confirm: "abcdefgh", role: "admin" });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice" });
+  assert.equal(calls[0][1].email, "a@example.com");
   assert.equal(calls.length, 1);
+});
+
+test("email-only registration works without username and rejects short or mismatched passwords", async () => {
+  const input = { fullName: "Alice", email: "a@example.com", password: "12345678", confirm: "12345678" };
+  const f = fixture();
+  assert.match((await f.actions.register(input)).message, /verification link/);
+  assert.equal(f.calls.length, 1);
+  for (const bad of [{ password: "short", confirm: "short" }, { confirm: "different" }]) {
+    const rejected = fixture();
+    await rejected.actions.register({ ...input, ...bad });
+    assert.equal(rejected.calls.length, 0);
+  }
+});
+
+test("verified email accounts get a valid internal profile handle without choosing a username", async () => {
+  const inserts = [];
+  const supabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    insert: async row => { inserts.push(row); return { error: null }; } }) };
+  const { ensureProfile } = load("src/lib/auth/profile.ts", { "server-only": {}, "./validation": validation });
+  const user = { id: "12345678-1234-4234-8234-123456789abc", email: "a@example.com", email_confirmed_at: "date", user_metadata: { full_name: "Alice", username: "already_taken" } };
+  assert.equal(await ensureProfile(supabase, user), true);
+  assert.equal(inserts[0].user_id, user.id);
+  assert.equal(validation.validProfile(inserts[0].full_name, inserts[0].username), true);
+  assert.notEqual(inserts[0].username, "already_taken");
+  const existing = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { user_id: user.id } }) }) }) }) };
+  assert.equal(await ensureProfile(existing, user), true);
+  assert.equal(inserts.length, 1);
+  assert.equal(await ensureProfile(supabase, { ...user, email_confirmed_at: null }), false);
+  assert.equal(inserts.length, 1);
 });
 
 test("admin login uses the same username/email flow and redirects only from the database role", async () => {

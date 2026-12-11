@@ -3,22 +3,21 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allowAuth } from "@/lib/auth/rate-limit";
-import { validEmail, validPassword, validProfile } from "@/lib/auth/validation";
+import { validEmail, validPassword, validName } from "@/lib/auth/validation";
 import { ensureProfile } from "@/lib/auth/profile";
 import { readAccountAccess } from "@/lib/auth/roles";
 
 const failure = "Unable to sign in. Check your credentials and email verification, or try again later.";
-export async function register(input: { fullName: string; username: string; email: string; password: string; confirm: string }) {
+export async function register(input: { fullName: string; email: string; password: string; confirm: string }) {
   const fullName = typeof input?.fullName === "string" ? input.fullName.trim() : "";
-  const username = typeof input?.username === "string" ? input.username.trim().toLowerCase() : "";
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
-  if (!validProfile(fullName, username) || !validEmail(email) || !validPassword(input?.password) || input.password !== input.confirm)
-    return { message: "Check your name, username, email and password requirements." };
+  if (!validName(fullName) || !validEmail(email) || !validPassword(input?.password) || input.password !== input.confirm)
+    return { message: "Enter your name, a valid email and matching passwords of 8–128 characters." };
   try {
     if (!await allowAuth("register", email)) return { message: "Unable to register right now. Please try again later." };
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
-      options: { data: { full_name: fullName, username }, emailRedirectTo: `${siteUrl()}/auth/confirm` } });
+      options: { data: { full_name: fullName }, emailRedirectTo: `${siteUrl()}/auth/confirm` } });
     // Confirmation must be enabled; never leave an auto-confirmed session here.
     if (data.session) await supabase.auth.signOut({ scope: "local" });
     if (error) return { message: "Unable to register. Check your details or try signing in, then try again later." };
@@ -76,10 +75,9 @@ export async function completeProfile(form: FormData) {
   if (access.status !== "ACTIVE") redirect("/account-unavailable");
   if (access.role === "ADMIN") redirect("/admin/dashboard");
   const full_name = String(form.get("full_name") || "").trim();
-  const username = String(form.get("username") || "").trim().toLowerCase();
-  if (!validProfile(full_name, username)) redirect("/auth/complete-profile?error=invalid");
+  if (!validName(full_name)) redirect("/auth/complete-profile?error=invalid");
   if (!await allowAuth("profile", user.id)) redirect("/auth/complete-profile?error=retry");
-  if (!await ensureProfile(supabase, user, { full_name, username })) redirect("/auth/complete-profile?error=unavailable");
+  if (!await ensureProfile(supabase, user, { full_name })) redirect("/auth/complete-profile?error=unavailable");
   await supabase.auth.signOut({ scope: "local" });
   redirect("/login?status=verified");
 }

@@ -39,7 +39,7 @@ export async function saveAdminProfile(input: { fullName: string; username: stri
 export async function changeAdminPassword(input: { current: string; password: string; confirm: string }): Promise<AdminActionResult> {
   const { supabase, user } = await requireAdmin();
   if (!input || typeof input.current !== "string" || !input.current || input.current.length > 128
-    || !validPassword(input.password) || input.password !== input.confirm) return { ok: false, message: "Enter your current password and a matching strong new password (8–128 characters, uppercase, lowercase, number and symbol)." };
+    || !validPassword(input.password) || input.password !== input.confirm) return { ok: false, message: "Enter your current password and matching new passwords (8–128 characters)." };
   if (!await allowAuth("admin-password", user.id)) return { ok: false, message: "Too many password attempts. Try again later." };
   try {
     if (!user.email) return { ok: false, message: "An email identity is required for this change." };

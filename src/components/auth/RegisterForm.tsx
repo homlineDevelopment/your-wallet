@@ -2,36 +2,29 @@
 import { register } from "@/app/auth/actions";
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, AtSign, Mail, User } from "lucide-react";
+import { AlertCircle, Mail, User } from "lucide-react";
 import TextField from "@/components/ui/TextField";
 import PasswordField from "@/components/ui/PasswordField";
 import SubmitButton from "@/components/ui/SubmitButton";
 import PasswordStrength, { isPasswordValid } from "./PasswordStrength";
 
-type Values = { fullName: string; username: string; email: string; password: string; confirm: string };
+type Values = { fullName: string; email: string; password: string; confirm: string };
 type Errors = Partial<Record<keyof Values, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
-const empty: Values = { fullName: "", username: "", email: "", password: "", confirm: "" };
+const empty: Values = { fullName: "", email: "", password: "", confirm: "" };
 
 function validate(v: Values): Errors {
   const e: Errors = {};
-  const name = v.fullName.trim(), user = v.username, email = v.email.trim();
+  const name = v.fullName.trim(), email = v.email.trim();
   if (!name) e.fullName = "Enter your full name.";
   else if (name.length < 2) e.fullName = "Full name looks too short.";
-
-  if (!user) e.username = "Choose a username.";
-  else if (/[A-Z]/.test(user)) e.username = "Use lowercase letters only.";
-  else if (user.length < 3) e.username = "Username must be at least 3 characters.";
-  else if (user.length > 30) e.username = "Username must be 30 characters or fewer.";
-  else if (!USERNAME_RE.test(user)) e.username = "Use only lowercase letters, numbers and underscores.";
 
   if (!email) e.email = "Enter your email address.";
   else if (!EMAIL_RE.test(email)) e.email = "Enter a valid email address.";
 
   if (!v.password) e.password = "Create a password.";
-  else if (!isPasswordValid(v.password)) e.password = "Your password doesn’t meet all the requirements yet.";
+  else if (!isPasswordValid(v.password)) e.password = "Use 8-128 characters.";
 
   if (!v.confirm) e.confirm = "Confirm your password.";
   else if (v.confirm !== v.password) e.confirm = "Passwords don’t match.";
@@ -53,7 +46,6 @@ export default function RegisterForm() {
   async function submit(formData: FormData) {
     const submitted: Values = {
       fullName: String(formData.get("fullName") ?? ""),
-      username: String(formData.get("username") ?? ""),
       email: String(formData.get("email") ?? ""),
       password: String(formData.get("password") ?? ""),
       confirm: String(formData.get("confirm") ?? ""),
@@ -82,13 +74,10 @@ export default function RegisterForm() {
         )}
         <TextField id="fullName" name="fullName" label="Full name" autoComplete="name" placeholder="Anjali Menon" icon={<User size={15} />}
           value={values.fullName} onChange={update("fullName")} error={errors.fullName} />
-        <TextField id="username" name="username" label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false}
-          placeholder="anjali_menon" icon={<AtSign size={15} />} value={values.username} onChange={update("username")}
-          hint="3–30 characters: lowercase letters, numbers and underscores." error={errors.username} />
         <TextField id="email" name="email" type="email" label="Email address" autoComplete="email" placeholder="you@example.com" icon={<Mail size={15} />}
-          value={values.email} onChange={update("email")} error={errors.email} />
+          value={values.email} onChange={update("email")} error={errors.email} hint="Use this email to sign in." />
         <div>
-          <PasswordField id="password" name="password" label="Password" autoComplete="new-password" placeholder="Create a strong password"
+          <PasswordField id="password" name="password" label="Password" autoComplete="new-password" placeholder="At least 8 characters" minLength={8} maxLength={128}
             value={values.password} onChange={update("password")} error={errors.password} />
           <PasswordStrength password={values.password} />
         </div>

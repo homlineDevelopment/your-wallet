@@ -49,7 +49,7 @@ export default function AdminSettings({ settings }: { settings: Settings }) {
     <section className="rounded-2xl border border-white/10 bg-zinc-900/30 p-5 sm:p-6"><h2 className="text-sm font-medium">Password & security</h2><p className="mt-2 text-xs leading-relaxed text-zinc-500">Verify your current password to choose a new one.</p>
       <form action={savePassword} className="mt-6 space-y-4">
         <PasswordField id="admin-current-password" label="Current password" autoComplete="current-password" required maxLength={128} value={current} onChange={event => setCurrent(event.target.value)} disabled={passwordPending} />
-        <PasswordField id="admin-new-password" label="New password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={passwordPending} hint="8–128 characters with uppercase, lowercase, a number and a symbol." />
+        <PasswordField id="admin-new-password" label="New password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={passwordPending} hint="8–128 characters. No special characters or mixed case required." />
         <PasswordField id="admin-confirm-password" label="Confirm new password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirm} onChange={event => setConfirm(event.target.value)} disabled={passwordPending} />
         {result(passwordResult)}<SubmitButton loading={passwordPending} loadingText="Verifying & updating…">Change password</SubmitButton>
       </form>
