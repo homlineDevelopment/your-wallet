@@ -23,9 +23,8 @@ export default function RecoveryForm({ tokenHash }: { tokenHash: string }) {
     });
   }
   return <form action={submit} className="mt-6 space-y-4">
-    <PasswordField id="new-password" name="password" label="New password" autoComplete="new-password" required minLength={8} maxLength={128} disabled={pending} autoFocus />
-    <p className="text-xs leading-relaxed text-zinc-400">Use 8–128 characters. No special characters or mixed case required.</p>
-    <PasswordField id="confirm-password" name="confirm" label="Confirm password" autoComplete="new-password" required minLength={8} maxLength={128} disabled={pending} />
+    <PasswordField id="new-password" name="password" label="New password" autoComplete="new-password" required minLength={6} maxLength={128} disabled={pending} autoFocus />
+    <PasswordField id="confirm-password" name="confirm" label="Confirm password" autoComplete="new-password" required minLength={6} maxLength={128} disabled={pending} />
     {error && <p role="alert" className="notice-error">{error}</p>}
     <SubmitButton loading={pending} loadingText="Changing password…">Save new password</SubmitButton>
   </form>;

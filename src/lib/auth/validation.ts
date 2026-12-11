@@ -9,5 +9,5 @@ export function validEmail(email: unknown): email is string {
   return typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 export function validPassword(password: unknown): password is string {
-  return typeof password === "string" && password.length >= 8 && password.length <= 128;
+  return typeof password === "string" && password.length >= 6 && password.length <= 128;
 }

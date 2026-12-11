@@ -12,17 +12,17 @@ export async function register(input: { fullName: string; email: string; passwor
   const fullName = typeof input?.fullName === "string" ? input.fullName.trim() : "";
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
   if (!validName(fullName) || !validEmail(email) || !validPassword(input?.password) || input.password !== input.confirm)
-    return { message: "Enter your name, a valid email and matching passwords of 8–128 characters." };
+    return { ok: false, message: "Enter your name, a valid email and matching passwords of 6–128 characters." };
   try {
-    if (!await allowAuth("register", email)) return { message: "Unable to register right now. Please try again later." };
+    if (!await allowAuth("register", email)) return { ok: false, message: "Please wait a moment before trying to create your account again." };
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
       options: { data: { full_name: fullName }, emailRedirectTo: `${siteUrl()}/auth/confirm` } });
     // Confirmation must be enabled; never leave an auto-confirmed session here.
     if (data.session) await supabase.auth.signOut({ scope: "local" });
-    if (error) return { message: "Unable to register. Check your details or try signing in, then try again later." };
-    return { message: "If registration is available for this email, a verification link will arrive shortly. Check your inbox and spam folder." };
-  } catch { return { message: "Unable to register right now. Please try again later." }; }
+    if (error) return { ok: false, message: "Your signup could not be completed. Please try again shortly, or sign in if you already have an account." };
+    return { ok: true, message: "Check your email to verify your account. Open the verification link before signing in. If you do not see it, check your spam folder." };
+  } catch { return { ok: false, message: "We could not confirm your signup. Please try again shortly." }; }
 }
 function siteUrl() {
   const url = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");

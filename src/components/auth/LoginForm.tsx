@@ -21,7 +21,6 @@ function validate({ identifier, password }: Values): Errors {
   else if (id.includes("@") && !EMAIL_RE.test(id)) errors.identifier = "Enter a valid email address.";
   else if (!id.includes("@") && id.length < 3) errors.identifier = "Username must be at least 3 characters.";
   if (!password) errors.password = "Enter your password.";
-  else if (password.length < 8) errors.password = "Password must be at least 8 characters.";
   return errors;
 }
 

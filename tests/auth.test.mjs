@@ -16,8 +16,8 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   assert.equal(validation.validProfile("x".repeat(121), "alice"), false);
   assert.equal(validation.validEmail("a@example.com"), true);
   assert.equal(validation.validEmail("a@b"), false);
-  for (const value of ["StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
-  for (const value of ["short", "x".repeat(7), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
+  for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
+  for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
 function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE" } = {}) {
   const calls = [];
@@ -25,7 +25,7 @@ function fixture({ profile = true, verified = true, limited = false, resolved = 
   const supabase = { auth: {
     signInWithPassword: async value => { calls.push(["password", value]); return { data: { user, session: {} }, error: authError ? {} : null }; },
     signOut: async () => { calls.push(["logout"]); return { error: null }; },
-    signUp: async value => { calls.push(["signup", value]); return { data: {}, error: null }; },
+    signUp: async value => { calls.push(["signup", value]); return { data: {}, error: authError ? {} : null }; },
   } };
   const actions = load("src/app/auth/actions.ts", {
     "next/navigation": { redirect: path => { throw { redirect: path }; } },
@@ -71,14 +71,25 @@ test("registration allowlists metadata and never creates a profile before verifi
 });
 
 test("email-only registration works without username and rejects short or mismatched passwords", async () => {
-  const input = { fullName: "Alice", email: "a@example.com", password: "12345678", confirm: "12345678" };
+  const input = { fullName: "Alice", email: "a@example.com", password: "123456", confirm: "123456" };
   const f = fixture();
-  assert.match((await f.actions.register(input)).message, /verification link/);
+  const result = await f.actions.register(input);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /Check your email/);
   assert.equal(f.calls.length, 1);
   for (const bad of [{ password: "short", confirm: "short" }, { confirm: "different" }]) {
     const rejected = fixture();
     await rejected.actions.register({ ...input, ...bad });
     assert.equal(rejected.calls.length, 0);
+  }
+});
+
+test("signup failures never claim that a verification email was sent", async () => {
+  const input = { fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" };
+  for (const options of [{ authError: true }, { limited: true }]) {
+    const result = await fixture(options).actions.register(input);
+    assert.equal(result.ok, false);
+    assert.doesNotMatch(result.message, /Check your email/);
   }
 });
 

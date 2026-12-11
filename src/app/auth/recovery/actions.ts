@@ -8,7 +8,7 @@ import { validPassword } from "@/lib/auth/validation";
 export async function resetRecoveredPassword(input: { tokenHash: string; password: string; confirm: string }) {
   if (!input || typeof input.tokenHash !== "string" || !/^[a-f0-9]{32,256}$/i.test(input.tokenHash)
     || !validPassword(input.password) || input.password !== input.confirm)
-    return { message: "Use a valid reset link and matching passwords with 8–128 characters." };
+    return { message: "Use a valid reset link and matching passwords of 6–128 characters." };
   if (!await allowAuth("password-recovery", input.tokenHash)) return { message: "Too many attempts. Try again later." };
   const supabase = await createClient();
   try {

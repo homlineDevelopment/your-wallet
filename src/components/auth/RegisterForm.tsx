@@ -6,7 +6,7 @@ import { AlertCircle, Mail, User } from "lucide-react";
 import TextField from "@/components/ui/TextField";
 import PasswordField from "@/components/ui/PasswordField";
 import SubmitButton from "@/components/ui/SubmitButton";
-import PasswordStrength, { isPasswordValid } from "./PasswordStrength";
+import { validPassword } from "@/lib/auth/validation";
 
 type Values = { fullName: string; email: string; password: string; confirm: string };
 type Errors = Partial<Record<keyof Values, string>>;
@@ -24,7 +24,7 @@ function validate(v: Values): Errors {
   else if (!EMAIL_RE.test(email)) e.email = "Enter a valid email address.";
 
   if (!v.password) e.password = "Create a password.";
-  else if (!isPasswordValid(v.password)) e.password = "Use 8-128 characters.";
+  else if (!validPassword(v.password)) e.password = "Use at least 6 characters.";
 
   if (!v.confirm) e.confirm = "Confirm your password.";
   else if (v.confirm !== v.password) e.confirm = "Passwords don’t match.";
@@ -36,11 +36,13 @@ export default function RegisterForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState("");
+  const [registered, setRegistered] = useState(false);
 
   const update = (key: keyof Values) => (e: ChangeEvent<HTMLInputElement>) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
     if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }));
     if (formError) setFormError("");
+    setRegistered(false);
   };
 
   async function submit(formData: FormData) {
@@ -51,13 +53,13 @@ export default function RegisterForm() {
       confirm: String(formData.get("confirm") ?? ""),
     };
     const found = validate(submitted);
-    setErrors(found); setFormError("");
+    setErrors(found); setFormError(""); setRegistered(false);
     const first = (Object.keys(found) as (keyof Values)[])[0];
     if (first) return document.getElementById(first)?.focus();
 
     if (loading) return;
     setLoading(true);
-    try { const result = await register(submitted); setFormError(result.message); }
+    try { const result = await register(submitted); setFormError(result.message); setRegistered(result.ok); }
     catch { setFormError("Unable to register right now. Please try again."); }
     finally { setLoading(false); setValues(v => ({ ...v, password: "", confirm: "" })); }
   }
@@ -68,7 +70,7 @@ export default function RegisterForm() {
 
       <form action={submit} noValidate className="mt-6 space-y-3.5">
         {formError && (
-          <div role={formError.startsWith("If registration") ? "status" : "alert"} className={formError.startsWith("If registration") ? "notice-info" : "notice-error"}>
+          <div role={registered ? "status" : "alert"} className={registered ? "notice-info" : "notice-error"}>
             <AlertCircle size={15} className="mt-0.5 shrink-0" /> {formError}
           </div>
         )}
@@ -77,9 +79,8 @@ export default function RegisterForm() {
         <TextField id="email" name="email" type="email" label="Email address" autoComplete="email" placeholder="you@example.com" icon={<Mail size={15} />}
           value={values.email} onChange={update("email")} error={errors.email} hint="Use this email to sign in." />
         <div>
-          <PasswordField id="password" name="password" label="Password" autoComplete="new-password" placeholder="At least 8 characters" minLength={8} maxLength={128}
+          <PasswordField id="password" name="password" label="Password" autoComplete="new-password" placeholder="Create a password" minLength={6} maxLength={128}
             value={values.password} onChange={update("password")} error={errors.password} />
-          <PasswordStrength password={values.password} />
         </div>
         <PasswordField id="confirm" name="confirm" label="Confirm password" autoComplete="new-password" placeholder="Re-enter your password"
           value={values.confirm} onChange={update("confirm")} error={errors.confirm} />
