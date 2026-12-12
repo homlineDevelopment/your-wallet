@@ -19,13 +19,13 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
   for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
-function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false } = {}) {
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false } = {}) {
   const calls = [];
   const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
   const supabase = { auth: {
     signInWithPassword: async value => { calls.push(["password", value]); return { data: { user, session: {} }, error: authError ? {} : null }; },
     signOut: async () => { calls.push(["logout"]); return { error: null }; },
-    signUp: async value => { calls.push(["signup", value]); return { data: { session: signupSession ? {} : null }, error: authError ? {} : null }; },
+    signUp: async value => { calls.push(["signup", value]); return { data: { user, session: signupSession ? {} : null }, error: authError ? {} : null }; },
   } };
   const actions = load("src/app/auth/actions.ts", {
     "next/navigation": { redirect: path => { throw { redirect: path }; } },
@@ -33,7 +33,7 @@ function fixture({ profile = true, verified = true, limited = false, resolved = 
     "@/lib/supabase/admin": { createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: resolved ? { user_id: user.id } : null }) }) }) }), auth: { admin: { getUserById: async () => ({ data: { user: { email: "private@example.com" } } }) } } }) },
     "@/lib/auth/rate-limit": { allowAuth: async () => !limited },
     "@/lib/auth/validation": validation,
-    "@/lib/auth/profile": { ensureProfile: async () => profile },
+    "@/lib/auth/profile": { ensureProfile: async () => { calls.push(["profile"]); if (profileError) throw Error("Unavailable"); return profile; } },
     "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleError) throw new Error("Unavailable"); return { role, status }; } },
   });
   return { actions, calls };
@@ -62,12 +62,21 @@ test("rate limits stop credentials before Supabase lookup or password calls", as
 test("verified users with missing or conflicting profiles can finish setup", async () => {
   await assert.rejects(fixture({ profile: false }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/auth/complete-profile");
 });
-test("registration allowlists metadata and defers profile creation until sign-in", async () => {
+test("registration allowlists metadata without copying browser roles", async () => {
   const { actions, calls } = fixture();
   await actions.register({ fullName: " Alice ", username: { role: "admin" }, email: "A@example.com", password: "abcdefgh", confirm: "abcdefgh", role: "admin" });
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice" });
   assert.equal(calls[0][1].email, "a@example.com");
   assert.equal(calls.length, 1);
+});
+
+test("a retriable profile failure does not misreport a successfully created Auth account", async () => {
+  for (const options of [{ profile: false }, { profileError: true }]) {
+    const f = fixture({ ...options, signupSession: true });
+    const result = await f.actions.register({ fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
+    assert.equal(result.ok, true);
+    assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
+  }
 });
 
 test("auto-confirmed signup returns to sign-in without retaining the automatic session", async () => {
@@ -76,7 +85,7 @@ test("auto-confirmed signup returns to sign-in without retaining the automatic s
   assert.equal(result.ok, true);
   assert.match(result.message, /Account created.*sign in/);
   assert.doesNotMatch(result.message, /verify|verification|inbox/);
-  assert.deepEqual(f.calls.map(c => c[0]), ["signup", "logout"]);
+  assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
 });
 
 test("email-only registration works without username and rejects short or mismatched passwords", async () => {

@@ -18,6 +18,12 @@ export async function register(input: { fullName: string; email: string; passwor
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
       options: { data: { full_name: fullName } } });
+    // Auto-confirmed signups can create the owner-scoped profile immediately.
+    // A transient profile failure must not report that Auth account creation failed;
+    // sign-in retries profile setup using the same saved registration details.
+    if (!error && data.session && data.user) {
+      try { await ensureProfile(supabase, data.user); } catch { /* Retried on sign-in. */ }
+    }
     // Registration returns to sign-in; do not leave a newly created session here.
     if (data.session) await supabase.auth.signOut({ scope: "local" });
     if (error) return { ok: false, message: "Your signup could not be completed. Please try again shortly, or sign in if you already have an account." };
