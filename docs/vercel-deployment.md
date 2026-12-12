@@ -33,8 +33,13 @@ and inspect the request for the affected URL. The generic error alone does not
 identify the cause. Share the URL and error message, excluding keys and tokens.
 Missing account-access RPCs require the documented SQL migrations; use
 [wallet/account setup](wallet-account-management.md) for the latest migration and
-recovery email configuration. Also allow your production signup confirmation and
-password recovery URLs in Supabase's authentication URL settings.
+recovery email configuration. In Supabase Authentication → Sign In / Providers,
+turn **Confirm email** off so new accounts can sign in immediately. Supabase
+then confirms new email identities automatically; the app's existing session,
+role, suspension and ownership checks remain in place. Existing pending accounts
+need confirmation through the Auth admin API once. Do not remove RLS checks.
+Keep the production password recovery callback in the authentication URL settings;
+recovery emails still prove possession before allowing a password reset.
 
 References: [Vercel environment variables](https://vercel.com/docs/environment-variables),
 [Next.js environment variables](https://nextjs.org/docs/app/guides/environment-variables).

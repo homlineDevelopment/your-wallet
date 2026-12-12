@@ -19,13 +19,13 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
   for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
-function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE" } = {}) {
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false } = {}) {
   const calls = [];
   const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
   const supabase = { auth: {
     signInWithPassword: async value => { calls.push(["password", value]); return { data: { user, session: {} }, error: authError ? {} : null }; },
     signOut: async () => { calls.push(["logout"]); return { error: null }; },
-    signUp: async value => { calls.push(["signup", value]); return { data: {}, error: authError ? {} : null }; },
+    signUp: async value => { calls.push(["signup", value]); return { data: { session: signupSession ? {} : null }, error: authError ? {} : null }; },
   } };
   const actions = load("src/app/auth/actions.ts", {
     "next/navigation": { redirect: path => { throw { redirect: path }; } },
@@ -62,7 +62,7 @@ test("rate limits stop credentials before Supabase lookup or password calls", as
 test("verified users with missing or conflicting profiles can finish setup", async () => {
   await assert.rejects(fixture({ profile: false }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/auth/complete-profile");
 });
-test("registration allowlists metadata and never creates a profile before verification", async () => {
+test("registration allowlists metadata and defers profile creation until sign-in", async () => {
   const { actions, calls } = fixture();
   await actions.register({ fullName: " Alice ", username: { role: "admin" }, email: "A@example.com", password: "abcdefgh", confirm: "abcdefgh", role: "admin" });
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice" });
@@ -70,12 +70,21 @@ test("registration allowlists metadata and never creates a profile before verifi
   assert.equal(calls.length, 1);
 });
 
+test("auto-confirmed signup returns to sign-in without retaining the automatic session", async () => {
+  const f = fixture({ signupSession: true });
+  const result = await f.actions.register({ fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
+  assert.equal(result.ok, true);
+  assert.match(result.message, /Account created.*sign in/);
+  assert.doesNotMatch(result.message, /verify|verification|inbox/);
+  assert.deepEqual(f.calls.map(c => c[0]), ["signup", "logout"]);
+});
+
 test("email-only registration works without username and rejects short or mismatched passwords", async () => {
   const input = { fullName: "Alice", email: "a@example.com", password: "123456", confirm: "123456" };
   const f = fixture();
   const result = await f.actions.register(input);
   assert.equal(result.ok, true);
-  assert.match(result.message, /Check your email/);
+  assert.match(result.message, /Account created.*sign in/);
   assert.equal(f.calls.length, 1);
   for (const bad of [{ password: "short", confirm: "short" }, { confirm: "different" }]) {
     const rejected = fixture();
@@ -84,12 +93,12 @@ test("email-only registration works without username and rejects short or mismat
   }
 });
 
-test("signup failures never claim that a verification email was sent", async () => {
+test("signup failures never claim that an account was created", async () => {
   const input = { fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" };
   for (const options of [{ authError: true }, { limited: true }]) {
     const result = await fixture(options).actions.register(input);
     assert.equal(result.ok, false);
-    assert.doesNotMatch(result.message, /Check your email/);
+    assert.doesNotMatch(result.message, /Account created/);
   }
 });
 

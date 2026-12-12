@@ -72,6 +72,7 @@ export default function RegisterForm() {
         {formError && (
           <div role={registered ? "status" : "alert"} className={registered ? "notice-info" : "notice-error"}>
             <AlertCircle size={15} className="mt-0.5 shrink-0" /> {formError}
+            {registered && <Link href="/login" className="auth-link whitespace-nowrap">Sign in</Link>}
           </div>
         )}
         <TextField id="fullName" name="fullName" label="Full name" autoComplete="name" placeholder="Anjali Menon" icon={<User size={15} />}

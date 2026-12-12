@@ -11,7 +11,7 @@ export default async function CompleteProfile({ searchParams }: { searchParams: 
   const { error } = await searchParams;
   return <AuthShell>
     <h1 className="auth-title">Complete your profile</h1>
-    <p className="auth-copy">Your email is verified. Add your name to finish setting up your account. Use your email to sign in.</p>
+    <p className="auth-copy">Add your name to finish setting up your account. Use your email to sign in.</p>
     {error && <p role="alert" className="notice-error mt-4">Unable to save this profile. Check your name or retry later.</p>}
     <form action={completeProfile} className="mt-6 space-y-4">
       <TextField id="full_name" label="Full name" name="full_name" required minLength={2} maxLength={120} autoComplete="name" />

@@ -7,7 +7,7 @@ import { validEmail, validPassword, validName } from "@/lib/auth/validation";
 import { ensureProfile } from "@/lib/auth/profile";
 import { readAccountAccess } from "@/lib/auth/roles";
 
-const failure = "Unable to sign in. Check your credentials and email verification, or try again later.";
+const failure = "Unable to sign in. Check your email and password, or try again later.";
 export async function register(input: { fullName: string; email: string; password: string; confirm: string }) {
   const fullName = typeof input?.fullName === "string" ? input.fullName.trim() : "";
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
@@ -17,17 +17,12 @@ export async function register(input: { fullName: string; email: string; passwor
     if (!await allowAuth("register", email)) return { ok: false, message: "Please wait a moment before trying to create your account again." };
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
-      options: { data: { full_name: fullName }, emailRedirectTo: `${siteUrl()}/auth/confirm` } });
-    // Confirmation must be enabled; never leave an auto-confirmed session here.
+      options: { data: { full_name: fullName } } });
+    // Registration returns to sign-in; do not leave a newly created session here.
     if (data.session) await supabase.auth.signOut({ scope: "local" });
     if (error) return { ok: false, message: "Your signup could not be completed. Please try again shortly, or sign in if you already have an account." };
-    return { ok: true, message: "Check your email to verify your account. Open the verification link before signing in. If you do not see it, check your spam folder." };
+    return { ok: true, message: "Account created. You can now sign in with your email and password." };
   } catch { return { ok: false, message: "We could not confirm your signup. Please try again shortly." }; }
-}
-function siteUrl() {
-  const url = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
-  if (process.env.NODE_ENV === "production" && url.protocol !== "https:") throw new Error("HTTPS site URL required");
-  return url.origin;
 }
 export async function login(input: { identifier: string; password: string }) {
   const identifier = typeof input?.identifier === "string" ? input.identifier.trim().toLowerCase() : "";
