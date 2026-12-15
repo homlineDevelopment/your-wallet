@@ -23,10 +23,15 @@ export async function readAccountAccess(supabase: Awaited<ReturnType<typeof crea
 // No shared data cache or JWT role/status claims are used for authorization.
 export const requireActiveAccount = cache(async () => {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user?.email_confirmed_at || user.is_anonymous) redirect("/login");
+  // Verify the token signature instead of fetching the Auth user over the
+  // network on every navigation. The database RPC below independently checks
+  // the current Auth row, email verification, anonymity, role and suspension.
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub || claims.role !== "authenticated" || claims.is_anonymous) redirect("/login");
   const access = await readAccountAccess(supabase);
   if (access.status !== "ACTIVE") redirect("/account-unavailable");
+  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
   return { supabase, user, role: access.role };
 });
 

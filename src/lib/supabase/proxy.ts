@@ -27,7 +27,8 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Refresh expiring sessions. Protected pages independently authorize with getUser().
+  // Refresh expiring sessions. Protected pages independently verify the signed
+  // identity and read current account permissions from the database.
   await supabase.auth.getClaims();
 
   // Preserve refreshed cookies and the SDK's cache-control headers.

@@ -10,10 +10,14 @@ import type { MutationResult, TransactionInput } from "@/lib/finance/types";
 // RLS-protected client. Neither identifiers nor ownership come from form metadata.
 async function verifiedBank(bankId: string) {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user?.email_confirmed_at || user.is_anonymous) return null;
-  const bank = await supabase.from("banks").select("id").eq("id", bankId).eq("user_id", user.id).is("archived_at", null).maybeSingle();
-  return bank.error || !bank.data ? null : { supabase, userId: user.id };
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub || claims.role !== "authenticated" || claims.is_anonymous) return null;
+  // This RLS-protected read checks the current Auth/account rows through
+  // private.is_verified_user(): deleted, unverified and suspended owners are
+  // denied even if they still hold a correctly signed, unexpired JWT.
+  const bank = await supabase.from("banks").select("id").eq("id", bankId).eq("user_id", claims.sub).is("archived_at", null).maybeSingle();
+  return bank.error || !bank.data ? null : { supabase, userId: claims.sub };
 }
 const unavailable = { ok: false as const, message: "This wallet is unavailable. Sign in again or return to My Wallets." };
 const conflict = { ok: false as const, message: "This transaction changed or was deleted. Close this dialog, refresh the wallet and try again." };

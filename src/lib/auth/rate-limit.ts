@@ -21,18 +21,19 @@ export async function allowAuth(action: string, identifier: string): Promise<boo
   const token = standalone ? process.env.UPSTASH_REDIS_REST_TOKEN : process.env.KV_REST_API_TOKEN;
   if (url && token) {
     try {
-      const counts = await Promise.all(keys.map(async key => {
-        const response = await fetch(url, { method: "POST", cache: "no-store",
-          signal: AbortSignal.timeout(5000),
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-          body: JSON.stringify(["EVAL", script, "1", key, String(windowSeconds)]),
-        });
-        if (!response.ok) throw new Error("Rate limit unavailable");
-        const data = await response.json();
-        if (typeof data.result !== "number") throw new Error("Invalid rate limit response");
-        return data.result as number;
-      }));
-      return counts.every((n, i) => n <= limits[i]);
+      // Pipeline both atomic counters in one HTTP request. Keep each counter's
+      // increment + expiry in Lua and reject the attempt if either command fails.
+      const response = await fetch(`${url.replace(/\/$/, "")}/pipeline`, { method: "POST", cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(keys.map(key => ["EVAL", script, "1", key, String(windowSeconds)])),
+      });
+      if (!response.ok) throw new Error("Rate limit unavailable");
+      const data: unknown = await response.json();
+      if (!Array.isArray(data) || data.length !== keys.length) return false;
+      return data.every((item, i) => item && !item.error
+        && typeof item.result === "number" && Number.isSafeInteger(item.result)
+        && item.result > 0 && item.result <= limits[i]);
     } catch { return false; }
   }
   // Distributed production deployments must fail closed without shared storage.

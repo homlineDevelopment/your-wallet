@@ -9,8 +9,8 @@ function fixture({ role = "USER", status = "ACTIVE", verified = true, anonymous 
   const user = signedIn ? { id: "owner", email_confirmed_at: verified ? "verified" : null, is_anonymous: anonymous,
     user_metadata: { role: "ADMIN" }, app_metadata: { role: "ADMIN" } } : null;
   const supabase = {
-    auth: { getUser: async () => ({ data: { user }, error: authError ? {} : null }) },
-    rpc(name) { queries.push(name); return { maybeSingle: async () => ({ data: role === null ? null : { role, status }, error: roleError ? {} : null }) }; },
+    auth: { getClaims: async () => ({ data: user ? { claims: { sub: user.id, role: "authenticated", is_anonymous: anonymous, user_metadata: user.user_metadata } } : null, error: authError ? {} : null }) },
+    rpc(name) { queries.push(name); return { maybeSingle: async () => ({ data: role === null || !verified || !signedIn || anonymous ? null : { role, status }, error: roleError ? {} : null }) }; },
   };
   const exports = {};
   const dependencies = { "server-only": {}, react: { cache: callback => callback }, "next/navigation": { redirect: path => { throw { redirect: path }; } },
@@ -22,12 +22,16 @@ function fixture({ role = "USER", status = "ACTIVE", verified = true, anonymous 
   return { ...exports, supabase, user, queries, setRole: value => { role = value; } };
 }
 
-test("admin guard rejects signed-out, unverified, anonymous and invalid sessions before role reads", async () => {
-  for (const options of [{ signedIn: false }, { verified: false }, { anonymous: true }, { authError: true }]) {
+test("admin guard rejects signed-out, anonymous and invalid signatures before database reads", async () => {
+  for (const options of [{ signedIn: false }, { anonymous: true }, { authError: true }]) {
     const f = fixture(options);
     await assert.rejects(f.requireAdmin(), error => error.redirect === "/login");
     assert.equal(f.queries.length, 0);
   }
+});
+
+test("the live database check rejects an unverified account even with a signed token", async () => {
+  await assert.rejects(fixture({ verified: false }).requireAdmin(), /Unable to verify account permissions/);
 });
 
 test("USER cannot enter admin routes even with forged metadata claims", async () => {
@@ -38,7 +42,7 @@ test("USER cannot enter admin routes even with forged metadata claims", async ()
 
 test("only the current database ADMIN role authorizes admin operations", async () => {
   const f = fixture({ role: "ADMIN" });
-  assert.equal((await f.requireAdmin()).user, f.user);
+  assert.equal((await f.requireAdmin()).user.id, f.user.id);
   assert.equal((await f.requireAdmin()).supabase, f.supabase);
   assert.equal(f.queries.length, 2); // Each test call models a separate server request.
 });

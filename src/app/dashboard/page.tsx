@@ -43,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     let snapshot = null;
     try { snapshot = await loadBankSnapshot(supabase, user.id, bank.data.id, requestedPage, today, ageReference); }
     catch { /* The UI displays an error instead of misleading partial/zero totals. */ }
-    return <BankWorkspace key={bank.data.id} bank={bank.data} username={user.email ?? ""} snapshot={snapshot} today={today} tab={params.tab === "summary" ? "summary" : "transactions"} />;
+    return <BankWorkspace key={bank.data.id} bank={bank.data} username={user.email ?? ""} snapshot={snapshot} today={today} />;
   }
   const banks = selection.banks;
   return <MyBanks banks={banks?.data ?? []} fullName={profile.data.full_name} username={user.email ?? ""}

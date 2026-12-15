@@ -19,10 +19,13 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
   for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
-function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false } = {}) {
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false, roleGate } = {}) {
   const calls = [];
   const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
-  const supabase = { auth: {
+  const supabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
+    calls.push(["profile-read"]);
+    return { data: profile ? { user_id: user.id } : null, error: profileError ? {} : null };
+  } }) }) }), auth: {
     signInWithPassword: async value => { calls.push(["password", value]); return { data: { user, session: {} }, error: authError ? {} : null }; },
     signOut: async () => { calls.push(["logout"]); return { error: null }; },
     signUp: async value => { calls.push(["signup", value]); return { data: { user, session: signupSession ? {} : null }, error: authError ? {} : null }; },
@@ -34,7 +37,7 @@ function fixture({ profile = true, verified = true, limited = false, resolved = 
     "@/lib/auth/rate-limit": { allowAuth: async () => !limited },
     "@/lib/auth/validation": validation,
     "@/lib/auth/profile": { ensureProfile: async () => { calls.push(["profile"]); if (profileError) throw Error("Unavailable"); return profile; } },
-    "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleError) throw new Error("Unavailable"); return { role, status }; } },
+    "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleGate) await roleGate; if (roleError) throw new Error("Unavailable"); return { role, status }; } },
   });
   return { actions, calls };
 }
@@ -154,5 +157,28 @@ test("logout clears the existing local session and redirects to the common login
 test("suspended users and admins cannot enter either dashboard after a valid password", async () => {
   for (const role of ["USER", "ADMIN"]) {
     await assert.rejects(fixture({ role, status: "SUSPENDED" }).actions.login({ identifier: "alice", password: "StrongPass1!" }), e => e.redirect === "/account-unavailable");
+  }
+});
+
+test("login reads the existing profile while permissions are still pending", async () => {
+  let release;
+  const roleGate = new Promise(resolve => { release = resolve; });
+  const f = fixture({ roleGate });
+  const result = assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(f.calls.some(call => call[0] === "role"));
+    assert.ok(f.calls.some(call => call[0] === "profile-read"));
+    assert.equal(f.calls.some(call => call[0] === "profile"), false);
+  } finally { release(); }
+  await result;
+});
+
+test("profile read failures fail closed and blocked accounts never create profiles", async () => {
+  assert.match((await fixture({ profileError: true }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" })).message, /Unable to sign in/);
+  for (const options of [{ role: "ADMIN" }, { status: "SUSPENDED" }]) {
+    const f = fixture({ ...options, profile: false });
+    await assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === (options.role === "ADMIN" ? "/admin/dashboard" : "/account-unavailable"));
+    assert.equal(f.calls.some(call => call[0] === "profile"), false);
   }
 });

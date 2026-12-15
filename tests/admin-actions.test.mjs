@@ -20,6 +20,7 @@ function fixture({ denied = false, limited = false, rpcError = false, authError 
     maybeSingle: async () => ({ data: { user_id: actor }, error: null }) };
   const supabase = { rpc: async (name, args) => { calls.push(["rpc", name, args]); return { error: rpcError ? {} : null }; },
     from: name => { calls.push(["table", name]); return query; }, auth: {
+      getUser: async () => ({ data: { user }, error: null }),
       signInWithPassword: async () => { calls.push(["reauth"]); return { error: authError ? {} : null, data: { user: { id: changedIdentity ? member : actor } } }; },
       updateUser: async () => { calls.push(["password-update"]); return { error: null }; },
     } };

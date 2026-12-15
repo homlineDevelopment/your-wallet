@@ -25,12 +25,12 @@ const input = { bankId, transactionId: id(1), activity: "Salary", amount: "100.0
 function transaction(i, overrides = {}) {
   return { transaction_id: id(i), bank_id: bankId, user_id: owner, activity: "Record", amount: "1.00", transaction_type: "Income", transaction_date: "2026-12-01", created_at: version, updated_at: version, deleted_at: null, payment_method: "Other", notes: "Preserve notes", folder_id: null, category_id: null, ...overrides };
 }
-function fixture({ records = [], verified = true, anonymous = false, archived = false, rowCap = 500, failBatch = 0 } = {}) {
+function fixture({ records = [], verified = true, anonymous = false, archived = false, rowCap = 500, failBatch = 0, suspended = false, authError = false } = {}) {
   const calls = [], refreshes = [], rows = structuredClone(records);
   const user = { id: owner, email_confirmed_at: verified ? version : null, is_anonymous: anonymous };
   let updateCount = 0, batch = 0;
   const banks = [{ id: bankId, user_id: owner, archived_at: archived ? version : null }, { id: otherBank, user_id: "another-owner", archived_at: null }];
-  const supabase = { auth: { getUser: async () => ({ data: { user }, error: null }) }, from(table) {
+  const supabase = { auth: { getClaims: async () => ({ data: { claims: { sub: user.id, role: "authenticated", is_anonymous: anonymous } }, error: authError ? {} : null }) }, from(table) {
     const filters = [], ordering = [];
     let mode = "read", values, limit = rowCap;
     const call = { table, filters, ordering, mode, columns: "" }; calls.push(call);
@@ -48,6 +48,8 @@ function fixture({ records = [], verified = true, anonymous = false, archived = 
       async maybeSingle() { const result = execute(); return { ...result, data: result.data?.[0] ?? null }; },
     };
     function execute() {
+      // Mirror the live RLS predicate; a valid JWT alone does not grant access.
+      if (!verified || anonymous || suspended) return { data: [], error: null };
       const tableRows = table === "banks" ? banks : rows;
       if (mode === "insert") {
         if (rows.some(row => row.transaction_id === values.transaction_id)) return { data: null, error: { code: "23505" } };
@@ -157,8 +159,8 @@ test("ownership is session-derived, private bank IDs are checked and privileged 
   for (const action of [() => f.actions.saveTransaction({ ...input, bankId: otherBank }), () => f.actions.deleteTransaction({ bankId: otherBank, transactionId: id(1), updatedAt: version })]) assert.equal((await action()).ok, false);
   for (const call of f.calls.filter(call => call.mode === "update")) assert.fail(`Unexpected write: ${JSON.stringify(call)}`);
 });
-test("unverified, anonymous and archived-bank writes fail before touching transactions", async () => {
-  for (const options of [{ verified: false }, { anonymous: true }, { archived: true }]) {
+test("unverified, anonymous, suspended, invalid-token and archived-bank writes fail before touching transactions", async () => {
+  for (const options of [{ verified: false }, { anonymous: true }, { archived: true }, { suspended: true }, { authError: true }]) {
     const f = fixture(options);
     assert.equal((await f.actions.saveTransaction(input)).ok, false);
     assert.equal((await f.actions.deleteTransaction({ bankId, transactionId: id(1), updatedAt: version })).ok, false);
