@@ -21,6 +21,11 @@ async function verifiedBank(bankId: string) {
 }
 const unavailable = { ok: false as const, message: "This wallet is unavailable. Sign in again or return to My Wallets." };
 const conflict = { ok: false as const, message: "This transaction changed or was deleted. Close this dialog, refresh the wallet and try again." };
+function protectedFinancialError(error: { message?: string }, fallback: string) {
+  if (error.message?.includes("Release reserved savings")) return "Withdraw or cancel reserved savings before reducing this wallet's balance.";
+  if (error.message?.includes("Linked payment")) return "This expense is linked to a paid reminder. Its amount, date and payment record must be preserved.";
+  return fallback;
+}
 
 export async function saveTransaction(input: TransactionInput): Promise<MutationResult> {
   const parsed = validateTransaction(input, indianToday());
@@ -39,7 +44,7 @@ export async function saveTransaction(input: TransactionInput): Promise<Mutation
         .eq("transaction_id", value.transactionId).eq("bank_id", value.bankId).eq("user_id", userId)
         .eq("transaction_type", value.type).eq("updated_at", value.updatedAt).is("deleted_at", null)
         .select("transaction_id").maybeSingle();
-      if (result.error) return { ok: false, message: "Unable to update this transaction. Please try again." };
+      if (result.error) return { ok: false, message: protectedFinancialError(result.error, "Unable to update this transaction. Please try again.") };
       needsRecovery = !result.data;
     } else {
       // The browser generates one UUID per form and reuses it on retries.
@@ -47,7 +52,7 @@ export async function saveTransaction(input: TransactionInput): Promise<Mutation
         ...fields, transaction_id: value.transactionId, bank_id: value.bankId,
         user_id: userId, transaction_type: value.type, payment_method: "Other",
       }).select("transaction_id").single();
-      if (result.error && result.error.code !== "23505") return { ok: false, message: "Unable to save this transaction. Please try again." };
+      if (result.error && result.error.code !== "23505") return { ok: false, message: protectedFinancialError(result.error, "Unable to save this transaction. Please try again.") };
       needsRecovery = Boolean(result.error) || !result.data;
     }
     if (needsRecovery) {
@@ -70,7 +75,7 @@ export async function deleteTransaction(input: { bankId: string; transactionId: 
     const result = await supabase.from("transactions").update({ deleted_at: new Date().toISOString() })
       .eq("transaction_id", input.transactionId).eq("bank_id", input.bankId).eq("user_id", userId)
       .eq("updated_at", input.updatedAt).is("deleted_at", null).select("transaction_id").maybeSingle();
-    if (result.error) return { ok: false, message: "Unable to delete this transaction. Please try again." };
+    if (result.error) return { ok: false, message: protectedFinancialError(result.error, "Unable to delete this transaction. Please try again.") };
     if (!result.data) {
       // A lost successful response can safely be retried; never hard-delete.
       const previous = await supabase.from("transactions").select("deleted_at").eq("transaction_id", input.transactionId)

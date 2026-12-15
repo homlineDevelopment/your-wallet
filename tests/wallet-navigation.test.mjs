@@ -10,7 +10,8 @@ test("wallet tabs reuse loaded data, preserve pagination and support browser nav
   const exports = {};
   const jsx = (type, props) => ({ type, props });
   const dependencies = {
-    react: { useState: initial => [initial, () => {}], useTransition: () => [false, () => {}] },
+    react: { useState: initial => [initial, () => {}], useTransition: () => [false, () => {}], useEffect: () => {} },
+    "@/components/planning/PlanningProvider": { usePlanning: () => ({ refresh: async () => {} }) },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "next/link": { default: "link" },
     "next/dynamic": { default: () => "summary" },

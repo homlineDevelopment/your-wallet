@@ -38,6 +38,7 @@ body::before {
 
 body { isolation: isolate; }
 button:not(:disabled), a { cursor: pointer; }
+.planning-select select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 10px; padding: 10px 12px; background: #1c201e; color: #f1f4f1; font-size: 14px; }
 ::selection { background: rgb(255 255 255 / 0.2); }
 :focus-visible { outline: 2px solid rgb(244 244 245 / 0.65); outline-offset: 4px; }
 /* The field wrapper already supplies a focus border/ring. Avoid an inner box. */

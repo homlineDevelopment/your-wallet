@@ -1,0 +1,22 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Bell, CalendarClock, Target, Wallet } from "lucide-react";
+import { usePlanning } from "./PlanningProvider";
+
+export function NotificationBell() {
+  const { overview } = usePlanning();
+  const count = overview?.status === "ready" ? overview.data.unread : 0;
+  return <Link href="/dashboard/notifications" aria-label={`Notifications${count ? `, ${count} unread` : ""}`} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 text-zinc-300 hover:bg-white/5">
+    <Bell size={17} /><span role="status" className="sr-only">{count} unread notifications</span>
+    {count > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full bg-emerald-600 px-1 text-center text-[10px] font-semibold text-white">{count > 99 ? "99+" : count}</span>}
+    {overview?.status === "error" && <span title="Notifications unavailable" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400" />}
+  </Link>;
+}
+export default function PlanningNavigation() {
+  const path = usePathname();
+  return <nav aria-label="Your financial tools" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6">
+    {([{ href: "/dashboard", label: "Wallets", icon: Wallet }, { href: "/dashboard/goals", label: "Savings Goals", icon: Target }, { href: "/dashboard/payments", label: "Payment Reminders", icon: CalendarClock }] as const).map(item => <Link key={item.href} href={item.href} aria-current={path === item.href ? "page" : undefined}
+      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs ${path === item.href ? "bg-emerald-500/10 text-emerald-300" : "text-zinc-400 hover:bg-white/5"}`}><item.icon size={14} />{item.label}</Link>)}
+  </nav>;
+}

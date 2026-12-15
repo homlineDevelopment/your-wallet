@@ -12,7 +12,7 @@ export async function deleteWallet(input: { walletId: string; confirmed: boolean
   if (!await allowAuth("wallet-delete", user.id)) return { ok: false, message: "Too many requests. Try again shortly." };
   try {
     const result = await supabase.rpc("delete_own_wallet", { p_wallet_id: input.walletId });
-    if (result.error) return { ok: false, message: "Wallet could not be deleted. Refresh and try again." };
+    if (result.error) return { ok: false, message: result.error.code === "23514" || result.error.code === "23503" ? "Wallets with savings or payment history must be retained. Cancel active plans and keep this wallet for your records." : "Wallet could not be deleted. Refresh and try again." };
   } catch { return { ok: false, message: "Connection interrupted. Refresh to check whether the wallet was deleted." }; }
   revalidatePath("/dashboard");
   return { ok: true, message: "Wallet and its records deleted." };

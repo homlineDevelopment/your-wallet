@@ -1,0 +1,1 @@
+export default function Loading() { return <main className="mx-auto max-w-5xl px-4 py-10" aria-busy="true"><p role="status" className="text-sm text-zinc-400">Loading your payment reminders...</p><div aria-hidden="true" className="mt-6 h-64 animate-pulse rounded-2xl border border-white/10 bg-white/5 motion-reduce:animate-none" /></main>; }

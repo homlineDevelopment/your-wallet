@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Check, Wallet, Loader2, Minus, Plus, RefreshCw } from "lucide-react";
@@ -9,6 +9,7 @@ import type { BankRecord } from "@/components/banks/MyBanks";
 import BankHeader from "@/components/banks/BankHeader";
 import type { BankSnapshot, TransactionRecord, TransactionType } from "@/lib/finance/types";
 import FinancialCards from "./FinancialCards";
+import { usePlanning } from "@/components/planning/PlanningProvider";
 import TransactionDialog from "./TransactionDialog";
 import DeleteTransactionDialog from "./DeleteTransactionDialog";
 import TransactionHistory from "./TransactionHistory";
@@ -21,13 +22,15 @@ export default function BankWorkspace({ bank, username, snapshot, today }: {
   bank: BankRecord; username: string; snapshot: BankSnapshot | null; today: string;
 }) {
   const router = useRouter();
+  const { refresh: refreshPlanning } = usePlanning();
+  useEffect(() => { void refreshPlanning(); }, [bank.id, refreshPlanning]);
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") === "summary" ? "summary" : "transactions";
   const [modal, setModal] = useState<Modal | null>(null);
   const [notice, setNotice] = useState("");
   const [refreshing, startRefresh] = useTransition();
   // Mutations already refresh this page through revalidatePath in the action.
-  function refreshed(message: string) { setModal(null); setNotice(message); }
+  function refreshed(message: string) { setModal(null); setNotice(message); void refreshPlanning(); }
   function open(value: Modal) { setNotice(""); setModal(value); }
   const tabHref = (value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -47,7 +50,7 @@ export default function BankWorkspace({ bank, username, snapshot, today }: {
       }} aria-current={tab === value ? "page" : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-4 text-xs font-medium transition ${tab === value ? "border-zinc-200 text-foreground" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}>{value === "transactions" ? "Transactions" : "Summary"}</a>)}</nav>
       {notice && <p role="status" className="notice-info mb-5"><Check size={15} className="shrink-0 text-emerald-400" />{notice}{refreshing && <Loader2 size={13} className="ml-auto shrink-0 animate-spin" />}</p>}
       {!snapshot ? <div role="alert" className="rounded-2xl border border-rose-500/20 bg-zinc-900/40 p-8 text-center"><p className="text-sm text-zinc-300">Your financial records could not be loaded.</p><p className="mt-2 text-xs text-zinc-500">Totals are unavailable until all records can be read.</p><button type="button" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())} className="btn-secondary mt-5">Try again</button></div> : <div className="space-y-6">
-        <FinancialCards report={snapshot.report} />
+        <FinancialCards report={snapshot.report} bankId={bank.id} />
         {tab === "transactions" ? <>
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3"><button type="button" disabled={refreshing} onClick={() => open({ mode: "add", type: "Income" })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"><Plus size={16} />Add Money</button><button type="button" disabled={refreshing} onClick={() => open({ mode: "add", type: "Expense" })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/25 disabled:opacity-50"><Minus size={16} />Add Expense</button></div>
           <TransactionHistory bankId={bank.id} snapshot={snapshot} disabled={refreshing} onEdit={transaction => open({ mode: "edit", transaction })} onDelete={transaction => open({ mode: "delete", transaction })} />
