@@ -34,7 +34,6 @@ export async function login(input: { identifier: string; password: string }) {
   const identifier = typeof input?.identifier === "string" ? input.identifier.trim().toLowerCase() : "";
   if (!identifier || identifier.length > 254 || typeof input?.password !== "string" || !input.password || input.password.length > 128)
     return { message: failure };
-  let destination = "/dashboard";
   try {
     if (!await allowAuth("login", identifier)) return { message: failure };
     let email = identifier;
@@ -55,18 +54,11 @@ export async function login(input: { identifier: string; password: string }) {
       if (data.session) await supabase.auth.signOut({ scope: "local" });
       return { message: failure };
     }
-    // These owner-scoped reads are independent. Do not serialize a profile
-    // round trip behind the permissions lookup on every successful login.
-    const [access, profile] = await Promise.all([
-      readAccountAccess(supabase),
-      supabase.from("profiles").select("user_id").eq("user_id", data.user.id).maybeSingle(),
-    ]);
-    if (access.status !== "ACTIVE") destination = "/account-unavailable";
-    else if (access.role === "ADMIN") destination = "/admin/dashboard";
-    else if (profile.error) return { message: failure };
-    else if (!profile.data && !await ensureProfile(supabase, data.user)) destination = "/auth/complete-profile";
   } catch { return { message: failure }; }
-  redirect(destination);
+  // The protected entry independently checks live permissions, routes admins,
+  // and recovers missing profiles before rendering any private data. Repeating
+  // those database reads here adds a round trip to every successful sign-in.
+  redirect("/dashboard");
 }
 export async function logout() {
   const supabase = await createClient();

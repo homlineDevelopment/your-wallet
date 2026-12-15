@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireActiveAccount } from "@/lib/auth/roles";
+import { ensureProfile } from "@/lib/auth/profile";
 import { indianToday } from "@/lib/finance/money";
 import { ageAt, estimatedBirthDate } from "@/lib/finance/report";
 import { validUuid } from "@/lib/finance/validation";
@@ -32,7 +33,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     })(),
   ]);
   if (profile.error) throw new Error("Unable to load your profile. Please retry.");
-  if (!profile.data) redirect("/auth/complete-profile");
+  if (!profile.data) {
+    // Only interrupted/new setups need an Auth user lookup and profile write.
+    // Existing accounts go directly from the protected reads to their wallets.
+    const identity = await supabase.auth.getUser();
+    if (identity.error || !identity.data.user || identity.data.user.id !== user.id) redirect("/login");
+    if (!await ensureProfile(supabase, identity.data.user)) redirect("/auth/complete-profile");
+    redirect("/dashboard");
+  }
   const today = indianToday();
   const ageReference = { age: profile.data.age_at_reference, date: profile.data.age_reference_date };
   const estimatedBirthday = estimatedBirthDate(ageReference);

@@ -19,7 +19,7 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
   for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
-function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false, roleGate } = {}) {
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false } = {}) {
   const calls = [];
   const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
   const supabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
@@ -37,7 +37,7 @@ function fixture({ profile = true, verified = true, limited = false, resolved = 
     "@/lib/auth/rate-limit": { allowAuth: async () => !limited },
     "@/lib/auth/validation": validation,
     "@/lib/auth/profile": { ensureProfile: async () => { calls.push(["profile"]); if (profileError) throw Error("Unavailable"); return profile; } },
-    "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleGate) await roleGate; if (roleError) throw new Error("Unavailable"); return { role, status }; } },
+    "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleError) throw new Error("Unavailable"); return { role, status }; } },
   });
   return { actions, calls };
 }
@@ -62,8 +62,8 @@ test("rate limits stop credentials before Supabase lookup or password calls", as
   assert.match((await actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable/);
   assert.equal(calls.length, 0);
 });
-test("verified users with missing or conflicting profiles can finish setup", async () => {
-  await assert.rejects(fixture({ profile: false }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/auth/complete-profile");
+test("verified users enter the protected dashboard for profile recovery", async () => {
+  await assert.rejects(fixture({ profile: false }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
 });
 test("registration allowlists metadata without copying browser roles", async () => {
   const { actions, calls } = fixture();
@@ -131,18 +131,17 @@ test("verified email accounts get a valid internal profile handle without choosi
   assert.equal(inserts.length, 1);
 });
 
-test("admin login uses the same username/email flow and redirects only from the database role", async () => {
+test("admin login uses the same credentials and enters the guarded dashboard for routing", async () => {
   for (const identifier of ["alice", "a@example.com"]) {
     const f = fixture({ role: "ADMIN", profile: false });
-    await assert.rejects(f.actions.login({ identifier, password: "StrongPass1!" }), e => e.redirect === "/admin/dashboard");
+    await assert.rejects(f.actions.login({ identifier, password: "StrongPass1!" }), e => e.redirect === "/dashboard");
     assert.ok(f.calls.some(call => call[0] === "password"));
-    assert.ok(f.calls.some(call => call[0] === "role"));
+    assert.equal(f.calls.some(call => call[0] === "role"), false);
   }
 });
 
-test("injected login role does not elevate a USER and a failed role lookup fails closed", async () => {
+test("injected login roles cannot bypass the protected entry and unverified users are denied", async () => {
   await assert.rejects(fixture().actions.login({ identifier: "alice", password: "StrongPass1!", role: "ADMIN" }), e => e.redirect === "/dashboard");
-  assert.match((await fixture({ roleError: true }).actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable to sign in/);
   const f = fixture({ verified: false, role: "ADMIN" });
   assert.match((await f.actions.login({ identifier: "alice", password: "StrongPass1!" })).message, /Unable to sign in/);
   assert.equal(f.calls.some(call => call[0] === "role"), false);
@@ -154,31 +153,10 @@ test("logout clears the existing local session and redirects to the common login
   assert.ok(f.calls.some(call => call[0] === "logout"));
 });
 
-test("suspended users and admins cannot enter either dashboard after a valid password", async () => {
-  for (const role of ["USER", "ADMIN"]) {
-    await assert.rejects(fixture({ role, status: "SUSPENDED" }).actions.login({ identifier: "alice", password: "StrongPass1!" }), e => e.redirect === "/account-unavailable");
-  }
-});
-
-test("login reads the existing profile while permissions are still pending", async () => {
-  let release;
-  const roleGate = new Promise(resolve => { release = resolve; });
-  const f = fixture({ roleGate });
-  const result = assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
-  try {
-    await new Promise(resolve => setImmediate(resolve));
-    assert.ok(f.calls.some(call => call[0] === "role"));
-    assert.ok(f.calls.some(call => call[0] === "profile-read"));
-    assert.equal(f.calls.some(call => call[0] === "profile"), false);
-  } finally { release(); }
-  await result;
-});
-
-test("profile read failures fail closed and blocked accounts never create profiles", async () => {
-  assert.match((await fixture({ profileError: true }).actions.login({ identifier: "a@example.com", password: "StrongPass1!" })).message, /Unable to sign in/);
-  for (const options of [{ role: "ADMIN" }, { status: "SUSPENDED" }]) {
-    const f = fixture({ ...options, profile: false });
-    await assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === (options.role === "ADMIN" ? "/admin/dashboard" : "/account-unavailable"));
-    assert.equal(f.calls.some(call => call[0] === "profile"), false);
+test("successful email login does not repeat permissions or profile queries before the protected entry", async () => {
+  for (const options of [{}, { role: "ADMIN" }, { status: "SUSPENDED" }, { roleError: true }, { profile: false }, { profileError: true }]) {
+    const f = fixture(options);
+    await assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
+    assert.deepEqual(f.calls.map(call => call[0]), ["password"]);
   }
 });

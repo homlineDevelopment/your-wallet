@@ -4,6 +4,13 @@ The app uses the Next.js framework preset, `npm run build`, and the default
 output directory. Keep `NEXT_BUILD_DIR` unset on Vercel; it is only an optional
 local build-isolation setting.
 
+`vercel.json` places application functions in `syd1`, alongside the current
+Supabase project in AWS `ap-southeast-2` (Sydney). This avoids repeated
+US-to-Australia network trips during sign-in and financial reads/writes. Keep
+this setting aligned with the database if the Supabase project moves. The CDN
+still serves public static pages near the visitor. Region changes apply on the
+next deployment; confirm the new deployment's function region is Sydney.
+
 Set these in Vercel Project Settings → Environment Variables for the deployment's
 environment, then redeploy:
 
