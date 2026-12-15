@@ -16,11 +16,11 @@ function load(file, mocks = {}) {
 const validation = load("src/lib/banks/validation.ts");
 const id = "d2f60796-065d-49f6-b570-de463d0b1bde";
 const input = { requestId: id, name: "Personal", age: "" };
-function fixture({ verified = true, anonymous = false, duplicate = false, previous = null, ageFailure = false, insertFailure = false } = {}) {
+function fixture({ verified = true, anonymous = false, duplicate = false, previous = null, ageFailure = false, insertFailure = false, suspended = false, authError = false, signedIn = true } = {}) {
   const calls = [];
   const user = { id: "signed-in-owner", email_confirmed_at: verified ? "date" : null, is_anonymous: anonymous };
   const supabase = {
-    auth: { getUser: async () => ({ data: { user }, error: null }) },
+    auth: { getClaims: async () => ({ data: signedIn ? { claims: { sub: user.id, role: "authenticated", is_anonymous: anonymous } } : null, error: authError ? {} : null }) },
     from(table) {
       calls.push(["from", table]);
       let operation;
@@ -30,6 +30,7 @@ function fixture({ verified = true, anonymous = false, duplicate = false, previo
         select(columns) { calls.push(["select", columns]); return query; },
         eq(column, value) { calls.push(["eq", column, value]); return query; },
         async single() {
+          if (!verified || suspended || anonymous) return { data: null, error: { code: "42501" } };
           return { data: duplicate || insertFailure ? null : { id, name: "Personal" }, error: duplicate ? { code: "23505" } : insertFailure ? { code: "42501", message: "private database details" } : null };
         },
         async maybeSingle() {
@@ -61,11 +62,19 @@ test("invalid input is rejected before contacting Supabase", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("unverified and anonymous users cannot create a bank", async () => {
-  for (const options of [{ verified: false }, { anonymous: true }]) {
+test("signed-out, invalid-token and anonymous users cannot reach wallet writes", async () => {
+  for (const options of [{ signedIn: false }, { authError: true }, { anonymous: true }]) {
     const { actions, calls } = fixture(options);
     assert.equal((await actions.createBank(input)).ok, false);
     assert.equal(calls.some(call => call[0] === "from"), false);
+  }
+});
+
+test("live RLS denies unverified and suspended owners even with valid signed claims", async () => {
+  for (const options of [{ verified: false }, { suspended: true }]) {
+    const { actions, calls } = fixture(options);
+    assert.equal((await actions.createBank({ ...input, age: "25" })).ok, false);
+    assert.equal(calls.some(call => call[0] === "refresh" || call[0] === "update"), false);
   }
 });
 

@@ -14,11 +14,11 @@ export async function loadBankSnapshot(supabase: SupabaseClient, userId: string,
   const rows: TransactionRecord[] = [];
   let cursor: string | null = null;
   for (;;) {
-    let query = supabase.from("transactions").select(TRANSACTION_COLUMNS)
+    let query = supabase.from("transactions").select(TRANSACTION_COLUMNS, cursor ? undefined : { count: "exact" })
       .eq("user_id", userId).eq("bank_id", bankId).is("deleted_at", null)
       .order("transaction_id", { ascending: true }).limit(500);
     if (cursor) query = query.gt("transaction_id", cursor);
-    const { data, error } = await query.returns<TransactionRecord[]>();
+    const { data, error, count } = await query.returns<TransactionRecord[]>();
     if (error || !data) throw new Error("Unable to load all financial records.");
     if (!data.length) break;
     for (const row of data) {
@@ -26,7 +26,11 @@ export async function loadBankSnapshot(supabase: SupabaseClient, userId: string,
       if (typeof row.amount !== "string" || toPaise(row.amount) <= BigInt(0)) throw new Error("Invalid financial record.");
       rows.push(row);
     }
-    const next = data[data.length - 1].transaction_id;
+    // The first response can prove the complete history fits in one batch.
+    // Avoid an empty follow-up request without assuming the project's row cap.
+    // Larger histories (or missing count metadata) still exhaust the cursor.
+    if (!cursor && count === data.length) break;
+    const next: string = data[data.length - 1].transaction_id;
     if (cursor && next <= cursor) throw new Error("Unable to advance financial history.");
     cursor = next;
   }

@@ -25,17 +25,17 @@ const input = { bankId, transactionId: id(1), activity: "Salary", amount: "100.0
 function transaction(i, overrides = {}) {
   return { transaction_id: id(i), bank_id: bankId, user_id: owner, activity: "Record", amount: "1.00", transaction_type: "Income", transaction_date: "2026-12-01", created_at: version, updated_at: version, deleted_at: null, payment_method: "Other", notes: "Preserve notes", folder_id: null, category_id: null, ...overrides };
 }
-function fixture({ records = [], verified = true, anonymous = false, archived = false, rowCap = 500, failBatch = 0, suspended = false, authError = false } = {}) {
+function fixture({ records = [], verified = true, anonymous = false, archived = false, rowCap = 500, failBatch = 0, suspended = false, authError = false, omitCount = false } = {}) {
   const calls = [], refreshes = [], rows = structuredClone(records);
   const user = { id: owner, email_confirmed_at: verified ? version : null, is_anonymous: anonymous };
   let updateCount = 0, batch = 0;
   const banks = [{ id: bankId, user_id: owner, archived_at: archived ? version : null }, { id: otherBank, user_id: "another-owner", archived_at: null }];
   const supabase = { auth: { getClaims: async () => ({ data: { claims: { sub: user.id, role: "authenticated", is_anonymous: anonymous } }, error: authError ? {} : null }) }, from(table) {
     const filters = [], ordering = [];
-    let mode = "read", values, limit = rowCap;
+    let mode = "read", values, limit = rowCap, exactCount = false;
     const call = { table, filters, ordering, mode, columns: "" }; calls.push(call);
     const query = {
-      select(columns) { call.columns = columns; return query; },
+      select(columns, options) { call.columns = columns; exactCount = options?.count === "exact"; call.exactCount = exactCount; return query; },
       eq(column, value) { filters.push(["eq", column, value]); return query; },
       is(column, value) { filters.push(["eq", column, value]); return query; },
       gt(column, value) { filters.push(["gt", column, value]); return query; },
@@ -59,7 +59,7 @@ function fixture({ records = [], verified = true, anonymous = false, archived = 
       let found = tableRows.filter(row => row.user_id === owner && filters.every(([operation, column, value]) => operation === "eq" ? row[column] === value : row[column] > value));
       if (mode === "update") { found.forEach(row => Object.assign(row, values, { updated_at: `2026-12-08T10:00:${String(++updateCount).padStart(2, "0")}.000Z` })); }
       for (const [column, ascending] of ordering.toReversed()) found = found.toSorted((a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1));
-      return { data: structuredClone(found.slice(0, limit)), error: null };
+      return { data: structuredClone(found.slice(0, limit)), error: null, count: exactCount && !omitCount ? found.length : null };
     }
     return query;
   } };
@@ -204,4 +204,25 @@ test("pagination and summaries exhaust API row caps and exclude other banks/user
 test("failed history batches never return partial financial totals", async () => {
   const f = fixture({ records: Array.from({ length: 12 }, (_, i) => transaction(i + 1)), rowCap: 5, failBatch: 2 });
   await assert.rejects(dataModule.loadBankSnapshot(f.supabase, owner, bankId, 1, today, reference), /Unable to load all/);
+});
+
+test("complete first-batch history avoids an empty probe including an exact row-cap match", async () => {
+  for (const length of [0, 4, 127]) {
+    const f = fixture({ records: Array.from({ length }, (_, i) => transaction(i + 1)), rowCap: 127 });
+    const snapshot = await dataModule.loadBankSnapshot(f.supabase, owner, bankId, 1, today, reference);
+    assert.equal(snapshot.count, length);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].exactCount, true);
+  }
+});
+
+test("missing count metadata still exhausts history and counts are requested only once", async () => {
+  for (const omitCount of [true, false]) {
+    const f = fixture({ records: Array.from({ length: 8 }, (_, i) => transaction(i + 1)), rowCap: 3, omitCount });
+    const snapshot = await dataModule.loadBankSnapshot(f.supabase, owner, bankId, 1, today, reference);
+    assert.equal(snapshot.count, 8);
+    assert.equal(snapshot.report.totalIncome, "8.00");
+    assert.equal(f.calls.length, 4);
+    assert.equal(f.calls.filter(call => call.exactCount).length, 1);
+  }
 });

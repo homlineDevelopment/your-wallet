@@ -11,10 +11,14 @@ export async function createBank(input: CreateBankInput): Promise<Result> {
   if (!parsed.ok) return parsed;
   try {
     const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user?.email_confirmed_at || user.is_anonymous) {
+    const { data, error: authError } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (authError || !claims?.sub || claims.role !== "authenticated" || claims.is_anonymous) {
       return { ok: false, message: "Please sign in with a verified account before creating a wallet." };
     }
+    const user = { id: claims.sub };
+    // The insert's RLS policy checks the live Auth/account rows, including
+    // email verification and suspension. No separate Auth HTTP lookup is needed.
     const inserted = await supabase.from("banks").insert({
       id: parsed.requestId, user_id: user.id, name: parsed.name,
     }).select("id, name").single();
