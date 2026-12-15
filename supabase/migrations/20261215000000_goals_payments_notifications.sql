@@ -142,9 +142,16 @@ create index notifications_unread_idx on public.notifications(user_id,created_at
 create index notifications_history_idx on public.notifications(user_id,created_at desc,id);
 create index transactions_live_balance_idx on public.transactions(user_id,bank_id) include(amount,transaction_type) where deleted_at is null;
 
+-- Explicit statements let SQL Editor's preflight scanner detect RLS too.
+-- These run in the same transaction as CREATE TABLE, before any API access.
+alter table public.savings_goals enable row level security;
+alter table public.goal_allocations enable row level security;
+alter table public.recurring_payments enable row level security;
+alter table public.payment_occurrences enable row level security;
+alter table public.notifications enable row level security;
+
 do $$ declare t text; begin
   foreach t in array array['savings_goals','goal_allocations','recurring_payments','payment_occurrences','notifications'] loop
-    execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated, service_role', t);
     execute format('grant select on public.%I to authenticated', t);
     execute format('create policy planning_owner_select on public.%I for select to authenticated using (user_id = (select auth.uid()) and (select private.is_planning_user()))', t);
