@@ -18,7 +18,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       .eq("user_id", user.id).order("created_at", { ascending: false }).order("id").range((page - 1) * 30, page * 30 - 1);
     if (!r.error && r.data) { try { notices = { rows: r.data.map(parseNotice), count: r.count ?? 0 }; } catch { /* No partial notifications. */ } }
   }
-  return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main id="dashboard-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
     <h1 className="mb-3 text-3xl font-semibold">Notifications</h1><p className="mb-6 text-xs text-zinc-400">Your private savings and payment reminders. No messages are sent outside this app.</p>
     {overview.status !== "ready" ? <p role="alert" className="notice-info">{overview.message}</p> : notices ? <NotificationList key={`${page}:${overview.data.unread}:${notices.rows[0]?.id}:${notices.rows[0]?.read_at}`} notices={notices.rows} overview={overview.data} /> : <p role="alert" className="notice-error">Notifications could not be loaded. Please refresh and try again.</p>}
     {notices && <nav aria-label="Notification pages" className="mt-5 flex items-center justify-between gap-3 text-xs text-zinc-500"><span>Page {page} · {notices.count} notifications</span><div className="flex gap-2">{page > 1 && <Link className="btn-secondary" href={`/dashboard/notifications?page=${page - 1}`}>Previous</Link>}{page * 30 < notices.count && <Link className="btn-secondary" href={`/dashboard/notifications?page=${page + 1}`}>Next</Link>}</div></nav>}

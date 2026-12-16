@@ -44,9 +44,9 @@ export default function BankWorkspace({ bank, username, snapshot: serverSnapshot
   };
   return <div className="flex min-h-dvh flex-col">
     <BankHeader username={username} />
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-9" aria-busy={refreshing}>
+    <main id="dashboard-content" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-9" aria-busy={refreshing}>
       <Link href="/dashboard" className="mb-5 inline-flex min-h-10 items-center gap-1.5 text-xs text-zinc-400 hover:text-foreground"><ArrowLeft size={14} />My Wallets</Link>
-      <div data-ui="wallet-heading" className="mb-6 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-400"><Wallet size={18} /></span><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Private wallet · INR</p><h1 className="mt-1 break-words text-2xl font-semibold tracking-tight">{bank.name}</h1></div></div><button type="button" onClick={refreshWallet} disabled={refreshing} aria-label="Refresh wallet records" title="Refresh wallet records" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 text-zinc-500 hover:bg-white/5 hover:text-zinc-200 disabled:opacity-50"><RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /></button></div>
+      <div data-ui="wallet-heading" data-enter className="mb-6 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-400"><Wallet size={18} /></span><div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Private wallet · INR</p><h1 className="mt-1 break-words text-2xl font-semibold tracking-tight">{bank.name}</h1></div></div><button type="button" onClick={refreshWallet} disabled={refreshing} aria-label="Refresh wallet records" title="Refresh wallet records" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 text-zinc-500 hover:bg-white/5 hover:text-zinc-200 disabled:opacity-50"><RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /></button></div>
       <nav aria-label="Wallet views" className="mb-6 flex gap-1 border-b border-white/10">{(["transactions", "summary"] as const).map(value => <a key={value} href={tabHref(value)} onClick={event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
@@ -61,7 +61,7 @@ export default function BankWorkspace({ bank, username, snapshot: serverSnapshot
         </> : <FinancialSummary report={snapshot.report} today={today} />}
       </div>}
     </main>
-    <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-5 text-[10px] text-zinc-600 sm:px-6"><span>My Money. My Records. My Control.</span><span>Recorded cash flow · INR · Asia/Kolkata</span></footer>
+    <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-5 text-[10px] text-zinc-600 sm:px-6"><span>Your Wallet</span><span>Recorded cash flow · INR · Asia/Kolkata</span></footer>
     {modal?.mode === "delete" ? <DeleteTransactionDialog bankId={bank.id} transaction={modal.transaction} onClose={() => setModal(null)} onDeleted={() => refreshed("Transaction deleted.")} />
       : modal && <TransactionDialog bankId={bank.id} type={modal.mode === "add" ? modal.type : modal.transaction.transaction_type} transaction={modal.mode === "edit" ? modal.transaction : undefined} today={today} onClose={() => setModal(null)} onSaved={() => refreshed(modal.mode === "edit" ? "Transaction updated." : "Transaction saved.")} />}
   </div>;

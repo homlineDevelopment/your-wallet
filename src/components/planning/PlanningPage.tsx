@@ -9,7 +9,7 @@ export default async function PlanningPage({ module }: { module: "goals" | "paym
   const { supabase, user, role } = await requireActiveAccount();
   if (role !== "USER") redirect("/admin/dashboard");
   const result = await loadPlanning(supabase);
-  return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main id="dashboard-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
     {result.status === "ready" ? <PlanningWorkspace module={module} data={result.data} /> : <section role="alert" className="rounded-2xl border border-white/10 p-6 sm:p-8">
       <h1 className="text-2xl font-semibold">{module === "goals" ? "Savings Goals" : "Payment Reminders"}</h1>
       <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400">{result.message}</p>

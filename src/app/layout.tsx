@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { colorScheme: "dark", themeColor: "#09090b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  return <html lang="en" className={`${display.variable} ${body.variable}`}><body className="antialiased">{children}</body></html>;
+  return <html lang="en" data-type="software" className={`${display.variable} ${body.variable}`}><body className="antialiased">{children}</body></html>;
 }

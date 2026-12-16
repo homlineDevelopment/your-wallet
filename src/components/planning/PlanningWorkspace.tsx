@@ -27,8 +27,8 @@ export default function PlanningWorkspace({ module, data }: { module: "goals" | 
   const goalModule = module === "goals";
   return <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-emerald-300">Plan with confidence</p><h1 className="text-3xl font-semibold">{goalModule ? "Savings Goals" : "Payment Reminders"}</h1>
-        <p className="mt-3 max-w-xl text-xs leading-relaxed text-zinc-400">{goalModule ? "Reserve money already in your wallets. Saving changes availability, not income or expenses." : "Keep track of payments. Reminders never move money or create expenses automatically."}</p></div>
+      <div><p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-emerald-300">Wallet planning</p><h1 className="text-3xl font-semibold">{goalModule ? "Savings Goals" : "Payment Reminders"}</h1>
+        <p className="mt-3 max-w-xl text-xs leading-relaxed text-zinc-400">{goalModule ? "Set a target and reserve money from your wallets." : "Track due dates and record payments when you make them."}</p></div>
       <button type="button" className="btn-primary" disabled={!data.balances.length} onClick={() => open(goalModule ? { mode: "goal-edit" } : { mode: "payment-edit" })}><Plus size={15} />{goalModule ? "Create goal" : "Add reminder"}</button>
     </div>
     {message && <p role="status" className="notice-info mb-5"><Check size={15} />{message}</p>}

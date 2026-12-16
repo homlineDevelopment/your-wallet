@@ -46,7 +46,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const estimatedBirthday = estimatedBirthDate(ageReference);
   if (params.bank !== undefined) {
     const bank = selection.bank;
-    if (!bank || bank.error || !bank.data) return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main className="mx-auto max-w-5xl px-4 py-12 sm:px-6"><h1 className="text-xl font-semibold">Wallet unavailable</h1><p className="mt-3 text-sm text-zinc-400">This wallet could not be opened. Return to your wallets and try again.</p><Link href="/dashboard" className="btn-secondary mt-6">My Wallets</Link></main></div>;
+    if (!bank || bank.error || !bank.data) return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main id="dashboard-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-12 sm:px-6"><h1 className="text-xl font-semibold">Wallet unavailable</h1><p className="mt-3 text-sm text-zinc-400">This wallet could not be opened. Return to your wallets and try again.</p><Link href="/dashboard" className="btn-secondary mt-6">My Wallets</Link></main></div>;
     const requestedPage = typeof params.page === "string" && /^\d{1,8}$/.test(params.page) ? Number(params.page) : 1;
     let snapshot = null;
     try { snapshot = await loadBankSnapshot(supabase, user.id, bank.data.id, requestedPage, today, ageReference); }
