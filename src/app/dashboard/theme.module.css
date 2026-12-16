@@ -104,13 +104,6 @@
 .dashboard nav[aria-label="Wallet views"] { width: fit-content; border: 1px solid var(--line); border-radius: 6px; padding: 4px; background: #0e121c; gap: 4px; }
 .dashboard nav[aria-label="Wallet views"] a { min-height: 44px; padding-inline: 20px; border: none; border-radius: 4px; font-size: 14px; }
 .dashboard nav[aria-label="Wallet views"] a[aria-current="page"] { color: var(--p-action); background: #5ab9fc12; }
-.dashboard [data-ui="financial-grid"] { gap: 16px; }
-.dashboard [data-ui="financial-card"] { min-width: 0; padding: 24px; border-radius: 8px; background: #101521; }
-.dashboard [data-ui="financial-card"] > div:first-child { text-transform: none; font-weight: 400; letter-spacing: 0; min-height: 40px; align-items: flex-start; font-size: 13px; }
-.dashboard [data-ui="financial-card"] > p:first-of-type { font-family: var(--font-mono); font-size: clamp(19px,1.6vw,24px); font-weight: 400; line-height: 1.5; }
-.dashboard [data-ui="financial-card"] > p:last-child { margin-top: 12px; font-size: 13px; line-height: 1.6; }
-.dashboard [data-ui="financial-card"][data-primary] { border-color: #5ab9fc45; background: #5ab9fc0c; }
-.dashboard [data-ui="financial-card"][data-primary] > p:first-of-type { color: #b9e3ff; }
 .dashboard [data-ui="transaction-actions"] button { min-height: 48px; border-radius: 6px; padding-inline: 20px; font-size: 16px; font-weight: 500; }
 .dashboard button[aria-label="Refresh wallet records"], .dashboard button[title="Edit transaction"], .dashboard button[title="Delete transaction"] { min-width: 44px; min-height: 44px; border-radius: 6px; }
 .dashboard :global(.bank-dialog) { border: 1px solid #ffffff26; border-radius: 8px; background: var(--p-surface); color: var(--p-ink); box-shadow: 0 24px 80px #00000055; }
@@ -181,10 +174,6 @@
   .dashboard [data-ui="shortcut"] > svg { flex-shrink: 0; margin-top: 3px; }
   .dashboard [data-ui="shortcut"] p { font-size: 16px; }
   .dashboard [data-ui="wallet-heading"] h1 { font-size: 28px; }
-  .dashboard [data-ui="financial-grid"] { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .dashboard [data-ui="financial-card"] { padding: 20px; }
-  .dashboard [data-ui="financial-card"] > div:first-child { min-height: 0; margin-bottom: 8px; }
-  .dashboard [data-ui="financial-card"] > p:last-child { margin-top: 4px; }
   .dashboard [data-ui="transaction-actions"] { gap: 12px; }
   .dashboard [data-ui="transaction-actions"] button { padding-inline: 8px; font-size: 14px; }
   .dashboard footer { padding: 24px; font-size: 13px; }
@@ -195,8 +184,10 @@
 
 @keyframes workspace-enter { from { opacity: .5; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .dashboard [data-enter] { animation: workspace-enter 180ms ease-out; }
-@media (min-width: 390px) and (max-width: 639px) {
-  .dashboard [data-ui="financial-grid"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .dashboard [data-ui="financial-card"]:first-child, .dashboard [data-ui="financial-card"]:last-child { grid-column: 1 / -1; }
-  .dashboard [data-ui="financial-card"] { padding: 16px; }
-}
+
+.dashboard [data-ui="wallet-balance"] { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; padding: 8px 0 24px; border-bottom: 1px solid var(--line); min-width: 0; }
+.dashboard [data-ui="wallet-balance"] > div { min-width: 0; max-width: 100%; }
+.dashboard [data-ui="balance-label"] { color: #a0a8b8; font-size: 14px; margin-bottom: 8px; }
+.dashboard [data-ui="balance-amount"] { color: var(--p-ink); font: 400 clamp(28px,3vw,40px)/1.2 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.dashboard [data-ui="balance-note"] { color: #a0a8b8; font-size: 13px; line-height: 1.6; padding-bottom: 4px; overflow-wrap: anywhere; }
+@media (max-width: 639px) { .dashboard [data-ui="wallet-balance"] { flex-direction: column; align-items: flex-start; gap: 12px; padding-bottom: 20px; } }
