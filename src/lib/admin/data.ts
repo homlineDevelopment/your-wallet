@@ -31,12 +31,15 @@ export async function loadOverview(client: SupabaseClient): Promise<{ overview: 
   return { overview, growth: rows(months.data).map(row => ({ month: text(row.month), registrations: count(row.registrations) })) };
 }
 export async function loadUsers(client: SupabaseClient, filters: AdminFilters): Promise<ManagedUser[]> {
-  const result = await client.rpc("admin_list_users", { p_search: filters.search, p_status: filters.status || null,
-    p_role: filters.role || null, p_limit: ADMIN_PAGE_SIZE, p_offset: (filters.page - 1) * ADMIN_PAGE_SIZE });
+  const args = { p_search: filters.search, p_status: filters.status || null,
+    p_role: filters.role || null, p_limit: ADMIN_PAGE_SIZE, p_offset: (filters.page - 1) * ADMIN_PAGE_SIZE };
+  let result = await client.rpc("admin_list_users_with_phone", args);
+  // Keep the directory available while the manual migration is pending.
+  if (result.error?.code === "PGRST202") result = await client.rpc("admin_list_users", args);
   if (result.error) throw Error("Account directory unavailable");
   return rows(result.data).map(row => {
     if ((row.role !== "USER" && row.role !== "ADMIN") || (row.status !== "ACTIVE" && row.status !== "SUSPENDED") || typeof row.email_verified !== "boolean") throw Error("Invalid account state");
-    return { user_id: text(row.user_id), full_name: optionalText(row.full_name), username: optionalText(row.username), email: optionalText(row.email),
+    return { user_id: text(row.user_id), full_name: optionalText(row.full_name), username: optionalText(row.username), email: optionalText(row.email), phone: row.phone === undefined ? undefined : optionalText(row.phone),
       role: row.role, status: row.status, registered_at: text(row.registered_at), email_verified: row.email_verified, total_count: count(row.total_count) };
   });
 }
