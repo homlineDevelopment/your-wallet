@@ -1,5 +1,9 @@
 # Ente Bank authentication
 
+For the current email-or-phone password flow, its one-lookup phone resolution,
+existing-account setup and manual migration, see [Phone sign-in](phone-login.md).
+Phone is an alternate login name, not an SMS/recovery or verified-contact flow.
+
 For USER/ADMIN authorization, migration order and secure first-admin setup,
 see [Roles and the first administrator](roles-and-first-admin.md).
 For the finalized dashboard/status migration and current rollout instructions,
@@ -7,7 +11,7 @@ see [Admin dashboard](admin-dashboard.md).
 
 ## Implementation
 
-Existing forms call Next.js Server Actions; all credentials are validated again on the server. Registration stores only full_name and username as Auth metadata. Supabase alone handles password storage and verification. Registration responses do not reveal whether an email already exists.
+Existing forms call Next.js Server Actions; all credentials are validated again on the server. Registration allowlists full_name and the normalized phone as Auth metadata. The phone alias is captured only during account creation into its private indexed mapping; later editable metadata cannot change it. Supabase alone handles password storage and verification. Registration failures do not disclose another account's email or phone mapping.
 
 The confirmation handler verifies a token hash, then inserts the profile through the signed-in user's existing RLS-protected client. It does not use privileged credentials for profile creation. Existing profile triggers seed default categories and append audit logs atomically. No migration is recreated, modified or applied.
 

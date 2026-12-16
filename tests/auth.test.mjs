@@ -10,6 +10,7 @@ function load(file, mocks = {}) {
   return exports;
 }
 const validation = load("src/lib/auth/validation.ts");
+const phoneValidation = load("src/lib/auth/phone.ts");
 test("server validation rejects malformed, oversized and privileged-shaped input", () => {
   assert.equal(validation.validProfile("Alice", "alice_1"), true);
   for (const username of ["Admin", "a", "abc-def", "a".repeat(31), { role: "admin" }]) assert.equal(validation.validProfile("Alice", username), false);
@@ -19,8 +20,9 @@ test("server validation rejects malformed, oversized and privileged-shaped input
   for (const value of ["abcdef", "123456", "StrongPass1!", "abcdefgh", "12345678", "NOLOWERCASE", "x".repeat(128)]) assert.equal(validation.validPassword(value), true);
   for (const value of ["short", "x".repeat(5), "x".repeat(129), null]) assert.equal(validation.validPassword(value), false);
 });
-function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false } = {}) {
+function fixture({ profile = true, verified = true, limited = false, resolved = true, authError = false, role = "USER", roleError = false, status = "ACTIVE", signupSession = false, profileError = false, phoneResolved = true, phoneLookupError = false } = {}) {
   const calls = [];
+  const lookups = [];
   const user = { id: "user-id", email_confirmed_at: verified ? "date" : null, is_anonymous: false };
   const supabase = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
     calls.push(["profile-read"]);
@@ -30,16 +32,18 @@ function fixture({ profile = true, verified = true, limited = false, resolved = 
     signOut: async () => { calls.push(["logout"]); return { error: null }; },
     signUp: async value => { calls.push(["signup", value]); return { data: { user, session: signupSession ? {} : null }, error: authError ? {} : null }; },
   } };
+  let loginLookup = false;
   const actions = load("src/app/auth/actions.ts", {
     "next/navigation": { redirect: path => { throw { redirect: path }; } },
     "@/lib/supabase/server": { createClient: async () => supabase },
-    "@/lib/supabase/admin": { createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: resolved ? { user_id: user.id } : null }) }) }) }), auth: { admin: { getUserById: async () => ({ data: { user: { email: "private@example.com" } } }) } } }) },
-    "@/lib/auth/rate-limit": { allowAuth: async () => !limited },
+    "@/lib/supabase/admin": { createAdminClient: () => ({ rpc: async (_name, args) => { lookups.push(args.p_phone); return { data: args.p_phone && phoneResolved && _name === "resolve_phone_login" && loginLookup ? "private@example.com" : null, error: phoneLookupError ? { code: typeof phoneLookupError === "string" ? phoneLookupError : "XX000" } : null }; }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: resolved ? { user_id: user.id } : null }) }) }) }), auth: { admin: { getUserById: async () => ({ data: { user: { email: "private@example.com" } } }) } } }) },
+    "@/lib/auth/rate-limit": { allowAuth: async action => { loginLookup = action === "login"; return !limited; } },
     "@/lib/auth/validation": validation,
+    "@/lib/auth/phone": phoneValidation,
     "@/lib/auth/profile": { ensureProfile: async () => { calls.push(["profile"]); if (profileError) throw Error("Unavailable"); return profile; } },
     "@/lib/auth/roles": { readAccountAccess: async () => { calls.push(["role"]); if (roleError) throw new Error("Unavailable"); return { role, status }; } },
   });
-  return { actions, calls };
+  return { actions, calls, lookups };
 }
 test("username email stays server-side and successful login redirects", async () => {
   const { actions, calls } = fixture();
@@ -67,8 +71,8 @@ test("verified users enter the protected dashboard for profile recovery", async 
 });
 test("registration allowlists metadata without copying browser roles", async () => {
   const { actions, calls } = fixture();
-  await actions.register({ fullName: " Alice ", username: { role: "admin" }, email: "A@example.com", password: "abcdefgh", confirm: "abcdefgh", role: "admin" });
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice" });
+  await actions.register({ phone: "98765 43210", fullName: " Alice ", username: { role: "admin" }, email: "A@example.com", password: "abcdefgh", confirm: "abcdefgh", role: "admin" });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].options.data)), { full_name: "Alice", phone: "+919876543210" });
   assert.equal(calls[0][1].email, "a@example.com");
   assert.equal(calls.length, 1);
 });
@@ -76,7 +80,7 @@ test("registration allowlists metadata without copying browser roles", async () 
 test("a retriable profile failure does not misreport a successfully created Auth account", async () => {
   for (const options of [{ profile: false }, { profileError: true }]) {
     const f = fixture({ ...options, signupSession: true });
-    const result = await f.actions.register({ fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
+    const result = await f.actions.register({ phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
     assert.equal(result.ok, true);
     assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
   }
@@ -84,15 +88,15 @@ test("a retriable profile failure does not misreport a successfully created Auth
 
 test("auto-confirmed signup returns to sign-in without retaining the automatic session", async () => {
   const f = fixture({ signupSession: true });
-  const result = await f.actions.register({ fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
+  const result = await f.actions.register({ phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
   assert.equal(result.ok, true);
   assert.match(result.message, /Account created.*sign in/);
   assert.doesNotMatch(result.message, /verify|verification|inbox/);
   assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
 });
 
-test("email-only registration works without username and rejects short or mismatched passwords", async () => {
-  const input = { fullName: "Alice", email: "a@example.com", password: "123456", confirm: "123456" };
+test("email-and-phone registration works without username and rejects short or mismatched passwords", async () => {
+  const input = { phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "123456", confirm: "123456" };
   const f = fixture();
   const result = await f.actions.register(input);
   assert.equal(result.ok, true);
@@ -106,7 +110,7 @@ test("email-only registration works without username and rejects short or mismat
 });
 
 test("signup failures never claim that an account was created", async () => {
-  const input = { fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" };
+  const input = { phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" };
   for (const options of [{ authError: true }, { limited: true }]) {
     const result = await fixture(options).actions.register(input);
     assert.equal(result.ok, false);
@@ -158,5 +162,44 @@ test("successful email login does not repeat permissions or profile queries befo
     const f = fixture(options);
     await assert.rejects(f.actions.login({ identifier: "a@example.com", password: "StrongPass1!" }), e => e.redirect === "/dashboard");
     assert.deepEqual(f.calls.map(call => call[0]), ["password"]);
+    assert.equal(f.lookups.length, 0);
   }
+});
+
+test("phone formats normalize to a single indexed lookup and the same password login", async () => {
+  for (const identifier of ["98765 43210", "+91 98765 43210", "919876543210", "(98765) 43210"]) {
+    const f = fixture();
+    await assert.rejects(f.actions.login({ identifier, password: "abcdef" }), e => e.redirect === "/dashboard");
+    assert.deepEqual(f.lookups, ["+919876543210"]);
+    assert.deepEqual(f.calls.map(c => c[0]), ["password"]);
+    assert.equal(f.calls[0][1].email, "private@example.com");
+  }
+});
+test("unknown phones cannot authenticate through the dummy email and lookup failures fail closed", async () => {
+  const unknown = fixture({ phoneResolved: false });
+  assert.match((await unknown.actions.login({ identifier: "9876543210", password: "abcdef" })).message,/Unable/);
+  assert.ok(unknown.calls.some(c=>c[0]==='logout'));
+  const failed = fixture({ phoneLookupError: true });
+  assert.match((await failed.actions.login({ identifier: "9876543210", password: "abcdef" })).message,/Unable/);
+  assert.equal(failed.calls.length,0);
+  const limited = fixture({ limited: true });
+  await limited.actions.login({ identifier: "9876543210", password: "abcdef" });
+  assert.equal(limited.lookups.length,0);
+});
+test("registration requires a phone, rejects lookup outages, and preserves email signup before activation", async () => {
+  const input = { fullName: "Alice", email: "a@example.com", phone: "9876543210", password: "abcdef", confirm: "abcdef" };
+  for (const phone of ["", "abc", "++919876543210", null]) {
+    const f = fixture(); assert.equal((await f.actions.register({ ...input, phone })).ok,false); assert.equal(f.calls.length,0);
+  }
+  const missing = fixture({ phoneLookupError: true });
+  assert.equal((await missing.actions.register(input)).ok,false);assert.equal(missing.calls.length,0);
+  const pendingSetup = fixture({ phoneLookupError: "PGRST202" });
+  const created = await pendingSetup.actions.register(input);
+  assert.equal(created.ok,true); assert.match(created.message,/email and password/);
+  assert.match(created.message,/add your number under Account/);
+  assert.equal(pendingSetup.calls[0][0],"signup");
+});
+test("phone normalization accepts international country codes and rejects malformed or oversized input", () => {
+  assert.equal(phoneValidation.normalizePhone("+1 (202) 555-0123"), "+12025550123");
+  for (const value of [null, {}, "abc", "12345", "++919876543210", "+0123456789", "+"+"1".repeat(16), "9".repeat(41)]) assert.equal(phoneValidation.normalizePhone(value),null);
 });

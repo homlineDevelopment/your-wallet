@@ -6,18 +6,26 @@ import { allowAuth } from "@/lib/auth/rate-limit";
 import { validEmail, validPassword, validName } from "@/lib/auth/validation";
 import { ensureProfile } from "@/lib/auth/profile";
 import { readAccountAccess } from "@/lib/auth/roles";
+import { normalizePhone } from "@/lib/auth/phone";
 
-const failure = "Unable to sign in. Check your email and password, or try again later.";
-export async function register(input: { fullName: string; email: string; password: string; confirm: string }) {
+const failure = "Unable to sign in. Check your email or phone number and password, or try again later.";
+export async function register(input: { fullName: string; email: string; phone: string; password: string; confirm: string }) {
   const fullName = typeof input?.fullName === "string" ? input.fullName.trim() : "";
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
-  if (!validName(fullName) || !validEmail(email) || !validPassword(input?.password) || input.password !== input.confirm)
-    return { ok: false, message: "Enter your name, a valid email and matching passwords of 6–128 characters." };
+  const phone = normalizePhone(input?.phone);
+  if (!validName(fullName) || !validEmail(email) || !phone || !validPassword(input?.password) || input.password !== input.confirm)
+    return { ok: false, message: "Enter your name, email, phone number and matching passwords of 6–128 characters." };
   try {
     if (!await allowAuth("register", email)) return { ok: false, message: "Please wait a moment before trying to create your account again." };
+    const lookup = await createAdminClient().rpc("resolve_phone_login", { p_phone: phone });
+    const phoneReady = !lookup.error;
+    // An unapplied additive migration must not take existing email signup down.
+    // Never promise a working phone alias until the atomic signup trigger exists.
+    if (lookup.error && !["PGRST202", "42883"].includes(lookup.error.code)) return { ok: false, message: "Your signup could not be completed. Please try again shortly." };
+    if (lookup.data) return { ok: false, message: "Your signup could not be completed. Check your details or sign in if you already have an account." };
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
-      options: { data: { full_name: fullName } } });
+      options: { data: { full_name: fullName, phone } } });
     // Auto-confirmed signups can create the owner-scoped profile immediately.
     // A transient profile failure must not report that Auth account creation failed;
     // sign-in retries profile setup using the same saved registration details.
@@ -27,18 +35,25 @@ export async function register(input: { fullName: string; email: string; passwor
     // Registration returns to sign-in; do not leave a newly created session here.
     if (data.session) await supabase.auth.signOut({ scope: "local" });
     if (error) return { ok: false, message: "Your signup could not be completed. Please try again shortly, or sign in if you already have an account." };
-    return { ok: true, message: "Account created. You can now sign in with your email and password." };
+    return { ok: true, message: phoneReady ? "Account created. You can now sign in with your email or phone number and password." : "Account created. Sign in with your email and password. Once phone sign-in setup is finished, add your number under Account." };
   } catch { return { ok: false, message: "We could not confirm your signup. Please try again shortly." }; }
 }
 export async function login(input: { identifier: string; password: string }) {
-  const identifier = typeof input?.identifier === "string" ? input.identifier.trim().toLowerCase() : "";
+  const rawIdentifier = typeof input?.identifier === "string" ? input.identifier.trim().toLowerCase() : "";
+  const phone = rawIdentifier.includes("@") ? null : normalizePhone(rawIdentifier);
+  const identifier = phone ?? rawIdentifier;
   if (!identifier || identifier.length > 254 || typeof input?.password !== "string" || !input.password || input.password.length > 128)
     return { message: failure };
   try {
     if (!await allowAuth("login", identifier)) return { message: failure };
     let email = identifier;
     let resolved = true;
-    if (!identifier.includes("@")) {
+    if (phone) {
+      const result = await createAdminClient().rpc("resolve_phone_login", { p_phone: phone });
+      if (result.error) return { message: failure };
+      resolved = typeof result.data === "string" && validEmail(result.data);
+      email = resolved ? result.data as string : "invalid-user@invalid.invalid";
+    } else if (!identifier.includes("@")) {
       if (!/^[a-z0-9_]{3,30}$/.test(identifier)) return { message: failure };
       const admin = createAdminClient();
       const { data, error } = await admin.from("profiles").select("user_id").eq("username", identifier).maybeSingle();

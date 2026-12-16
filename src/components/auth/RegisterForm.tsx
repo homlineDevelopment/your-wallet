@@ -2,17 +2,18 @@
 import { register } from "@/app/auth/actions";
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, Mail, User } from "lucide-react";
+import { AlertCircle, Mail, Phone, User } from "lucide-react";
 import TextField from "@/components/ui/TextField";
 import PasswordField from "@/components/ui/PasswordField";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { validPassword } from "@/lib/auth/validation";
+import { normalizePhone } from "@/lib/auth/phone";
 
-type Values = { fullName: string; email: string; password: string; confirm: string };
+type Values = { fullName: string; email: string; phone: string; password: string; confirm: string };
 type Errors = Partial<Record<keyof Values, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const empty: Values = { fullName: "", email: "", password: "", confirm: "" };
+const empty: Values = { fullName: "", email: "", phone: "", password: "", confirm: "" };
 
 function validate(v: Values): Errors {
   const e: Errors = {};
@@ -22,6 +23,7 @@ function validate(v: Values): Errors {
 
   if (!email) e.email = "Enter your email address.";
   else if (!EMAIL_RE.test(email)) e.email = "Enter a valid email address.";
+  if (!normalizePhone(v.phone)) e.phone = "Enter a 10-digit Indian mobile number or a number with its country code.";
 
   if (!v.password) e.password = "Create a password.";
   else if (!validPassword(v.password)) e.password = "Use at least 6 characters.";
@@ -49,6 +51,7 @@ export default function RegisterForm() {
     const submitted: Values = {
       fullName: String(formData.get("fullName") ?? ""),
       email: String(formData.get("email") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
       password: String(formData.get("password") ?? ""),
       confirm: String(formData.get("confirm") ?? ""),
     };
@@ -78,7 +81,9 @@ export default function RegisterForm() {
         <TextField id="fullName" name="fullName" label="Full name" autoComplete="name" placeholder="Anjali Menon" icon={<User size={15} />}
           value={values.fullName} onChange={update("fullName")} error={errors.fullName} />
         <TextField id="email" name="email" type="email" label="Email address" autoComplete="email" placeholder="you@example.com" icon={<Mail size={15} />}
-          value={values.email} onChange={update("email")} error={errors.email} hint="Use this email to sign in." />
+          value={values.email} onChange={update("email")} error={errors.email} hint="You can sign in with your email or phone number." />
+        <TextField id="phone" name="phone" type="tel" label="Phone number" autoComplete="tel" inputMode="tel" placeholder="98765 43210" maxLength={40} icon={<Phone size={15} />}
+          value={values.phone} onChange={update("phone")} error={errors.phone} hint="Indian numbers use +91 by default. For other countries, include +country code." />
         <div>
           <PasswordField id="password" name="password" label="Password" autoComplete="new-password" placeholder="Create a password" minLength={6} maxLength={128}
             value={values.password} onChange={update("password")} error={errors.password} />
