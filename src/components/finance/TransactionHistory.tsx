@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Inbox, Pencil, Trash2 } from "lucide-react";
 import { formatDate, formatMoney } from "@/lib/finance/money";
 import type { BankSnapshot, TransactionRecord } from "@/lib/finance/types";
@@ -27,9 +28,17 @@ export default function TransactionHistory({ bankId, snapshot, disabled, onEdit,
     {count > 0 && <nav aria-label="Transaction history pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 font-mono text-[11px] text-zinc-500 sm:px-5">
       <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, count)} of {count}</span>
       <div className="flex items-center gap-3"><span>Page {page} of {pages}</span><div className="flex gap-1">
-        {page > 1 ? <Link href={pageHref(page - 1)} aria-label="Previous transactions page" scroll={false} className="btn-secondary min-h-9 px-2"><ChevronLeft size={15} /></Link> : <button type="button" disabled aria-label="Previous transactions page" className="btn-secondary min-h-9 px-2"><ChevronLeft size={15} /></button>}
-        {page < pages ? <Link href={pageHref(page + 1)} aria-label="Next transactions page" scroll={false} className="btn-secondary min-h-9 px-2"><ChevronRight size={15} /></Link> : <button type="button" disabled aria-label="Next transactions page" className="btn-secondary min-h-9 px-2"><ChevronRight size={15} /></button>}
+        {page > 1 ? <PageLink href={pageHref(page - 1)} label="Previous transactions page" local={Boolean(snapshot.cachedTransactions)}><ChevronLeft size={15} /></PageLink> : <button type="button" disabled aria-label="Previous transactions page" className="btn-secondary min-h-9 px-2"><ChevronLeft size={15} /></button>}
+        {page < pages ? <PageLink href={pageHref(page + 1)} label="Next transactions page" local={Boolean(snapshot.cachedTransactions)}><ChevronRight size={15} /></PageLink> : <button type="button" disabled aria-label="Next transactions page" className="btn-secondary min-h-9 px-2"><ChevronRight size={15} /></button>}
       </div></div>
     </nav>}
   </section>;
+}
+function PageLink({ href, label, local, children }: { href: string; label: string; local: boolean; children: ReactNode }) {
+  if (!local) return <Link href={href} aria-label={label} scroll={false} className="btn-secondary min-h-9 px-2">{children}</Link>;
+  return <a href={href} aria-label={label} className="btn-secondary min-h-9 px-2" onClick={event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.history.pushState(null, "", href);
+  }}>{children}</a>;
 }

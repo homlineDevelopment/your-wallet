@@ -16,7 +16,7 @@ export async function loadBankSnapshot(supabase: SupabaseClient, userId: string,
   for (;;) {
     let query = supabase.from("transactions").select(TRANSACTION_COLUMNS, cursor ? undefined : { count: "exact" })
       .eq("user_id", userId).eq("bank_id", bankId).is("deleted_at", null)
-      .order("transaction_id", { ascending: true }).limit(500);
+      .order("transaction_id", { ascending: true }).limit(1000);
     if (cursor) query = query.gt("transaction_id", cursor);
     const { data, error, count } = await query.returns<TransactionRecord[]>();
     if (error || !data) throw new Error("Unable to load all financial records.");
@@ -37,5 +37,8 @@ export async function loadBankSnapshot(supabase: SupabaseClient, userId: string,
   const sorted = rows.toSorted((a, b) => transactionOrder(b, a));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.trunc(requestedPage) || 1), pages);
-  return { report: buildReport(rows, today, reference), transactions: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: rows.length, page, pages, pageSize: PAGE_SIZE };
+  return { report: buildReport(rows, today, reference), transactions: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: rows.length, page, pages, pageSize: PAGE_SIZE,
+    // Small wallets already fit in one validated read. Reuse that snapshot for
+    // browser pagination; cap it to avoid increasing large-wallet payload sizes.
+    ...(rows.length <= 100 ? { cachedTransactions: sorted } : {}) };
 }

@@ -226,3 +226,19 @@ test("missing count metadata still exhausts history and counts are requested onl
     assert.equal(f.calls.filter(call => call.exactCount).length, 1);
   }
 });
+
+test("only small validated wallet snapshots include records for local pagination", async () => {
+  for (const length of [100,101]) {
+    const f = fixture({ records: Array.from({ length }, (_, i) => transaction(i + 1)) });
+    const snapshot = await dataModule.loadBankSnapshot(f.supabase, owner, bankId, 1, today, reference);
+    assert.equal(snapshot.transactions.length,10);
+    assert.equal(snapshot.cachedTransactions?.length,length === 100 ? 100 : undefined);
+    assert.equal(snapshot.report.totalIncome, `${length}.00`);
+  }
+});
+test("large-wallet reads use the API's 1000-row capacity without assuming smaller caps", async () => {
+  const f = fixture({ records: Array.from({ length: 1000 }, (_, i) => transaction(i + 1)), rowCap: 1000 });
+  const snapshot = await dataModule.loadBankSnapshot(f.supabase, owner, bankId, 1, today, reference);
+  assert.equal(snapshot.count,1000); assert.equal(snapshot.report.totalIncome,"1000.00");
+  assert.equal(f.calls.length,1); assert.equal(snapshot.cachedTransactions,undefined);
+});

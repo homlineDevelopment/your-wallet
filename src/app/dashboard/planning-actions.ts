@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActiveAccount } from "@/lib/auth/roles";
-import { loadOverview, planningFailure } from "@/lib/planning/data";
+import { planningFailure } from "@/lib/planning/data";
 import { validatePlanning } from "@/lib/planning/validation";
 import { validUuid } from "@/lib/finance/validation";
 import type { Expense, PlanningMutation } from "@/lib/planning/types";
@@ -12,10 +12,6 @@ async function account() {
   const context = await requireActiveAccount();
   if (context.role !== "USER") redirect("/admin/dashboard");
   return context;
-}
-export async function getPlanningOverview() {
-  const { supabase } = await account();
-  return loadOverview(supabase);
 }
 export async function mutatePlanning(input: PlanningMutation) {
   const invalid = validatePlanning(input);
@@ -41,15 +37,23 @@ export async function mutatePlanning(input: PlanningMutation) {
       return { ok: false, message: allowed.some(s => text.startsWith(s)) ? text : "This change could not be saved. Refresh, check the wallet balance and try again." };
     }
   } catch { return { ok: false, message: "Connection interrupted. Retry the same submission to avoid duplicate records." }; }
-  revalidatePath("/dashboard", "layout");
+  // Invalidate only the affected screens, not every dashboard layout/subtree.
+  revalidatePath(input.kind.startsWith("goal-") ? "/dashboard/goals" : "/dashboard/payments");
+  revalidatePath("/dashboard/notifications");
+  if (input.kind.startsWith("goal-") || input.kind === "payment-pay") revalidatePath("/dashboard");
   return { ok: true, message: input.kind === "payment-pay" ? "Payment recorded. Your wallet and reminders are updated." : "Changes saved." };
 }
 export async function readNotifications(id?: string, all = false) {
   if ((!all && !validUuid(id)) || typeof all !== "boolean") return { ok: false as const };
-  const { supabase } = await account();
+  const { supabase, user } = await account();
   const r = await supabase.rpc("read_planning_notifications", { p_id: id ?? null, p_all: all });
   if (r.error) return { ok: false as const };
-  return { ok: true as const, overview: await loadOverview(supabase) };
+  // Reading a notification doesn't require recalculating every wallet balance
+  // or reconciling all recurring schedules again.
+  const count = await supabase.from("notifications").select("id", { count: "exact", head: true })
+    .eq("user_id", user.id).is("read_at", null);
+  if (count.error || count.count === null) return { ok: false as const };
+  return { ok: true as const, unread: count.count };
 }
 export async function findMatchingExpenses(bankId: string, amount: string, date: string): Promise<{ expenses: Expense[]; message?: string }> {
   const { validPlanningAmount, validPlanningDate } = await import("@/lib/planning/validation");

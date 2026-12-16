@@ -1,37 +1,39 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { getPlanningOverview, readNotifications } from "@/app/dashboard/planning-actions";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { readNotifications } from "@/app/dashboard/planning-actions";
+import { createOverviewRefresh } from "@/lib/planning/refresh";
+import { fetchPlanningOverview } from "@/lib/planning/client";
 import type { LoadResult, Overview } from "@/lib/planning/types";
 
 type State = LoadResult<Overview> | null;
-const PlanningContext = createContext<{ overview: State; hydrate: (v: LoadResult<Overview>) => void; refresh: () => Promise<void>; markRead: (id?: string, all?: boolean) => Promise<boolean> } | null>(null);
+const PlanningContext = createContext<{ overview: State; hydrate: (v: LoadResult<Overview>) => void; refresh: (force?: boolean) => Promise<void>; markRead: (id?: string, all?: boolean) => Promise<boolean> } | null>(null);
 export default function PlanningProvider({ children }: { children: ReactNode }) {
   const [overview, setOverview] = useState<State>(null);
-  const loadedAt = useRef(0);
-  const pending = useRef(false);
-  const hydrate = useCallback((value: LoadResult<Overview>) => { loadedAt.current = Date.now(); setOverview(value); }, []);
-  const refresh = useCallback(async () => {
-    if (pending.current) return;
-    pending.current = true;
-    try { hydrate(await getPlanningOverview()); }
-    catch { hydrate({ status: "error", message: "Notifications could not be refreshed. Try again." }); }
-    finally { pending.current = false; }
-  }, [hydrate]);
+  const [controller] = useState(() => createOverviewRefresh(fetchPlanningOverview, setOverview, Date.now, 30000, v => v.status !== "error"));
+  const { hydrate, refresh } = controller;
   useEffect(() => {
     // Pages with a server-loaded planning snapshot hydrate this provider first.
     // Ordinary wallet pages reconcile in the background without blocking login.
-    const check = () => { if (document.visibilityState === "visible" && Date.now() - loadedAt.current > 30000) void refresh(); };
+    const check = () => { if (document.visibilityState === "visible") void refresh(); };
     check();
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);
     return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
   }, [refresh]);
   const markRead = useCallback(async (id?: string, all = false) => {
-    try { const r = await readNotifications(id, all); if (r.ok) { hydrate(r.overview); return true; } }
+    try {
+      const r = await readNotifications(id, all);
+      if (r.ok) {
+        const current = controller.value();
+        if (current?.status === "ready") hydrate({ status: "ready", data: { ...current.data, unread: r.unread,
+          notifications: current.data.notifications.map(n => all || n.id === id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n) } });
+        return true;
+      }
+    }
     catch { /* Show a retryable error in the notification view. */ }
     return false;
-  }, [hydrate]);
+  }, [controller, hydrate]);
   return <PlanningContext.Provider value={{ overview, hydrate, refresh, markRead }}>{children}</PlanningContext.Provider>;
 }
 export function usePlanning() {

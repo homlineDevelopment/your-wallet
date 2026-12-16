@@ -22,6 +22,7 @@ export type FinancialReport = {
 export type BankSnapshot = {
   report: FinancialReport; transactions: TransactionRecord[]; count: number;
   page: number; pages: number; pageSize: number;
+  cachedTransactions?: TransactionRecord[];
 };
 export type TransactionInput = {
   bankId: string; transactionId: string; activity: string; amount: string;
