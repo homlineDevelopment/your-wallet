@@ -15,8 +15,8 @@ export function NotificationBell() {
 }
 export default function PlanningNavigation() {
   const path = usePathname();
-  return <nav aria-label="Your financial tools" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6">
-    {([{ href: "/dashboard", label: "Wallets", icon: Wallet }, { href: "/dashboard/goals", label: "Savings Goals", icon: Target }, { href: "/dashboard/payments", label: "Payment Reminders", icon: CalendarClock }, { href: "/dashboard/account", label: "Account", icon: UserRound }] as const).map(item => <Link key={item.href} href={item.href} aria-current={path === item.href ? "page" : undefined}
-      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs ${path === item.href ? "bg-emerald-500/10 text-emerald-300" : "text-zinc-400 hover:bg-white/5"}`}><item.icon size={14} />{item.label}</Link>)}
+  return <nav aria-label="Your financial tools" data-ui="dashboard-navigation">
+    {([{ href: "/dashboard", label: "Wallets", short: "Wallets", icon: Wallet }, { href: "/dashboard/goals", label: "Savings Goals", short: "Goals", icon: Target }, { href: "/dashboard/payments", label: "Payment Reminders", short: "Payments", icon: CalendarClock }, { href: "/dashboard/account", label: "Account", short: "Account", icon: UserRound }] as const).map(item => <Link key={item.href} href={item.href} aria-current={path === item.href ? "page" : undefined}
+      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs ${path === item.href ? "bg-emerald-500/10 text-emerald-300" : "text-zinc-400 hover:bg-white/5"}`}><item.icon size={18} /><span data-ui="nav-label">{item.label}</span><span data-ui="nav-short-label">{item.short}</span></Link>)}
   </nav>;
 }
