@@ -23,6 +23,7 @@ const unavailable = { ok: false as const, message: "This wallet is unavailable. 
 const conflict = { ok: false as const, message: "This transaction changed or was deleted. Close this dialog, refresh the wallet and try again." };
 function protectedFinancialError(error: { message?: string }, fallback: string) {
   if (error.message?.includes("Release reserved savings")) return "Withdraw or cancel reserved savings before reducing this wallet's balance.";
+  if (error.message?.includes("Linked savings")) return "This expense was recorded using savings. Its purchase details must be preserved.";
   if (error.message?.includes("Linked payment")) return "This expense is linked to a paid reminder. Its amount, date and payment record must be preserved.";
   return fallback;
 }

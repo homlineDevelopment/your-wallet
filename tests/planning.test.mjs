@@ -84,3 +84,27 @@ test("missing schema yields a setup state instead of fake financial zeroes", asy
   assert.equal(result.status,"setup"); assert.equal("data" in result,false);
   assert.equal((await data.loadOverview({ rpc: async () => ({ data: { unread: 0, balances: [{ bank_id: bank, name: "Private", total: 1.1 }], notifications: [] } }) })).status,"error");
 });
+
+
+test("savings purchases validate confirmation, precision, activity and past/current dates", () => {
+  const purchase={kind:"goal-use",id,requestId,amount:"20.10",date:"2026-12-15",activity:"Laptop",confirmed:true};
+  assert.equal(validation.validatePlanning(purchase),null);
+  for(const bad of [{confirmed:false},{amount:"0"},{amount:"1.001"},{date:"9999-01-01"},{activity:""},{activity:"x".repeat(201)},{activity:"bad\nname"}])assert.notEqual(validation.validatePlanning({...purchase,...bad}),null);
+  for(const reminder of [null,0,1,3,7])assert.equal(validation.validatePlanning({...input,reminder}),null);
+  assert.notEqual(validation.validatePlanning({...input,reminder:2}),null);
+});
+
+test("new savings RPC arguments are owner-free and preserve legacy goal saves", async()=>{
+  const f=fixture();await f.actions.mutatePlanning({...input,reminder:3});
+  assert.equal(f.calls.find(c=>c[0]==="rpc")[1],"save_savings_goal_v2");assert.equal(f.calls.find(c=>c[0]==="rpc")[2].p_reminder,3);
+  const purchase=fixture();await purchase.actions.mutatePlanning({kind:"goal-use",id,requestId,amount:"10",date:"2026-12-15",activity:" Laptop ",confirmed:true,user_id:"other"});
+  const rpc=purchase.calls.find(c=>c[0]==="rpc");assert.equal(rpc[1],"use_savings");assert.equal(rpc[2].p_activity,"Laptop");assert.equal("user_id" in rpc[2],false);
+});
+
+test("planning parser accepts new notices/purchases and supports unapplied migrations",()=>{
+  const parser=load("src/lib/planning/data.ts",{"server-only":{},"@/lib/finance/money":money});
+  const base={unread:0,notifications:[],balances:[],goals:[],allocations:[],payments:[],occurrences:[]};
+  assert.equal(parser.parsePlanning(base).savingsFeatures,undefined);
+  const data=parser.parsePlanning({...base,savings_enhancements:true,goals:[{id,bank_id:bank,name:"Laptop",description:"",target_amount:"100",saved_amount:"0",target_date:"2027-01-01",status:"USED",reminder_days:3,updated_at:"now"}],allocations:[{id,goal_id:id,amount:"-100",kind:"PURCHASE",created_at:"now"}]});
+  assert.equal(data.savingsFeatures,true);assert.equal(data.goals[0].status,"USED");assert.equal(data.goals[0].reminder_days,3);assert.equal(data.allocations[0].kind,"PURCHASE");
+});

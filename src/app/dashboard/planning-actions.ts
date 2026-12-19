@@ -20,8 +20,9 @@ export async function mutatePlanning(input: PlanningMutation) {
   let rpc: string;
   let args: Record<string, unknown>;
   switch (input.kind) {
-    case "goal-save": rpc = "save_savings_goal"; args = { p_id: input.id, p_bank_id: input.bankId, p_name: input.name.trim(), p_description: input.description.trim(), p_target: input.amount, p_date: input.date, p_initial: input.initial, p_version: input.version ?? null }; break;
+    case "goal-save": rpc = input.reminder === undefined ? "save_savings_goal" : "save_savings_goal_v2"; args = { p_id: input.id, p_bank_id: input.bankId, p_name: input.name.trim(), p_description: input.description.trim(), p_target: input.amount, p_date: input.date, p_initial: input.initial, p_version: input.version ?? null, ...(input.reminder === undefined ? {} : { p_reminder: input.reminder }) }; break;
     case "goal-allocation": rpc = "allocate_savings"; args = { p_goal_id: input.id, p_request_id: input.requestId, p_amount: input.amount, p_withdraw: input.withdraw }; break;
+    case "goal-use": rpc = "use_savings"; args = { p_goal_id: input.id, p_request_id: input.requestId, p_amount: input.amount, p_date: input.date, p_activity: input.activity.trim() }; break;
     case "goal-cancel": rpc = "cancel_savings_goal"; args = { p_id: input.id, p_version: input.version }; break;
     case "payment-save": rpc = "save_recurring_payment"; args = { p_id: input.id, p_bank_id: input.bankId, p_name: input.name.trim(), p_description: input.description.trim(), p_amount: input.amount, p_frequency: input.frequency, p_date: input.date, p_reminder: input.reminder, p_version: input.version ?? null }; break;
     case "payment-status": rpc = "set_recurring_status"; args = { p_id: input.id, p_status: input.status, p_version: input.version, p_resume_date: input.resumeDate ?? null }; break;
@@ -33,7 +34,7 @@ export async function mutatePlanning(input: PlanningMutation) {
       const setup = planningFailure(result.error);
       if (setup.status === "setup") return { ok: false, message: setup.message };
       const text = result.error.message ?? "";
-      const allowed = ["Insufficient available balance", "Withdrawal exceeds saved amount", "Release reserved savings", "Goal changed", "Schedule changed", "Payment already recorded", "Request ID already used", "Select a matching expense", "Linked payment", "Wallet unavailable", "Occurrence cancelled"];
+      const allowed = ["Insufficient available balance", "Withdrawal exceeds saved amount", "Purchase exceeds saved amount", "Goal unavailable or already used", "Release reserved savings", "Goal changed", "Schedule changed", "Payment already recorded", "Request ID already used", "Select a matching expense", "Linked payment", "Wallet unavailable", "Occurrence cancelled"];
       return { ok: false, message: allowed.some(s => text.startsWith(s)) ? text : "This change could not be saved. Refresh, check the wallet balance and try again." };
     }
   } catch { return { ok: false, message: "Connection interrupted. Retry the same submission to avoid duplicate records." }; }
@@ -41,7 +42,7 @@ export async function mutatePlanning(input: PlanningMutation) {
   revalidatePath(input.kind.startsWith("goal-") ? "/dashboard/goals" : "/dashboard/payments");
   revalidatePath("/dashboard/notifications");
   if (input.kind.startsWith("goal-") || input.kind === "payment-pay") revalidatePath("/dashboard");
-  return { ok: true, message: input.kind === "payment-pay" ? "Payment recorded. Your wallet and reminders are updated." : "Changes saved." };
+  return { ok: true, message: input.kind === "goal-use" ? "Purchase recorded once. Your wallet balance and reserved savings are updated." : input.kind === "payment-pay" ? "Payment recorded. Your wallet and reminders are updated." : "Changes saved." };
 }
 export async function readNotifications(id?: string, all = false) {
   if ((!all && !validUuid(id)) || typeof all !== "boolean") return { ok: false as const };

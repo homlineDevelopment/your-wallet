@@ -19,10 +19,14 @@ export function validatePlanning(input: PlanningMutation): string | null {
     if (!validPlanningAmount(input.amount) || !validPlanningDate(input.date)) return "Enter a positive INR amount (up to two decimals) and a valid date from 1900 to 9999.";
     if (input.version !== undefined && !validVersion(input.version)) return "Refresh this record before editing.";
     if (input.kind === "goal-save" && (!validPlanningAmount(input.initial, true) || (input.version && toPaise(input.initial) !== BigInt(0)))) return "Enter a valid initial amount. Use contributions to change an existing goal's savings.";
+    if (input.kind === "goal-save" && input.reminder !== undefined && input.reminder !== null && ![0,1,3,7].includes(input.reminder)) return "Choose a supported goal reminder period.";
     if (input.kind === "payment-save" && (!['WEEKLY','MONTHLY','QUARTERLY','YEARLY'].includes(input.frequency) || ![0,1,3,7].includes(input.reminder))) return "Choose a supported frequency and reminder period.";
     return null;
   }
   if (input.kind === "goal-allocation") return validUuid(input.requestId) && validPlanningAmount(input.amount) && typeof input.withdraw === "boolean" ? null : "Enter a positive INR amount with at most two decimals.";
+  if (input.kind === "goal-use") return input.confirmed === true && validUuid(input.requestId) && validPlanningAmount(input.amount)
+    && validPlanningDate(input.date) && input.date <= indianToday() && typeof input.activity === "string" && Boolean(input.activity.trim())
+    && [...input.activity.trim()].length <= 200 && !/[\u0000-\u001f\u007f]/.test(input.activity) ? null : "Confirm the purchase, a positive amount, activity and a date no later than today.";
   if (input.kind === "goal-cancel") return validVersion(input.version) && input.confirmed === true ? null : "Confirm cancellation and refresh the goal first.";
   if (input.kind === "payment-status") {
     if (!validVersion(input.version) || input.confirmed !== true || !['ACTIVE','PAUSED','CANCELLED'].includes(input.status)) return "Confirm this schedule change.";
