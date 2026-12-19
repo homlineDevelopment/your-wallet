@@ -26,17 +26,16 @@ export async function register(input: { fullName: string; email: string; phone: 
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({ email, password: input.password,
       options: { data: { full_name: fullName, phone } } });
-    // Auto-confirmed signups can create the owner-scoped profile immediately.
-    // A transient profile failure must not report that Auth account creation failed;
-    // sign-in retries profile setup using the same saved registration details.
-    if (!error && data.session && data.user) {
-      try { await ensureProfile(supabase, data.user); } catch { /* Retried on sign-in. */ }
-    }
-    // Registration returns to sign-in; do not leave a newly created session here.
-    if (data.session) await supabase.auth.signOut({ scope: "local" });
     if (error) return { ok: false, message: "Your signup could not be completed. Please try again shortly, or sign in if you already have an account." };
-    return { ok: true, message: phoneReady ? "Account created. You can now sign in with your email or phone number and password." : "Account created. Sign in with your email and password. Once phone sign-in setup is finished, add your number under Account." };
+    if (data.session && data.user?.email_confirmed_at && !data.user.is_anonymous) {
+      try { await ensureProfile(supabase, data.user); } catch { /* Dashboard retries interrupted setup. */ }
+    } else {
+      if (data.session) await supabase.auth.signOut({ scope: "local" });
+      return { ok: true, message: phoneReady ? "Account created. Check your email to confirm your account and continue to your dashboard." : "Account created. Check your email to confirm your account. Use your email and password; add your number under Account once phone sign-in setup is finished." };
+    }
   } catch { return { ok: false, message: "We could not confirm your signup. Please try again shortly." }; }
+  // Redirect outside the catch: Next.js uses a thrown response for navigation.
+  redirect("/dashboard");
 }
 export async function login(input: { identifier: string; password: string }) {
   const rawIdentifier = typeof input?.identifier === "string" ? input.identifier.trim().toLowerCase() : "";
@@ -92,6 +91,5 @@ export async function completeProfile(form: FormData) {
   if (!validName(full_name)) redirect("/auth/complete-profile?error=invalid");
   if (!await allowAuth("profile", user.id)) redirect("/auth/complete-profile?error=retry");
   if (!await ensureProfile(supabase, user, { full_name })) redirect("/auth/complete-profile?error=unavailable");
-  await supabase.auth.signOut({ scope: "local" });
-  redirect("/login?status=verified");
+  redirect("/dashboard");
 }

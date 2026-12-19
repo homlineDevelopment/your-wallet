@@ -52,9 +52,11 @@ test("account deletion uses Auth hard deletion; recovery email uses canonical ta
 });
 test("wallet action requires confirmation and delegates ownership to the guarded RPC without accepting an owner", async () => {
   const f=fixture();
-  assert.equal((await f.wallets.deleteWallet({walletId:member,confirmed:false})).ok,false);
+  for (const confirmation of [undefined, "", "DELETE", " delete", "wrong", true]) {
+    assert.equal((await f.wallets.deleteWallet({walletId:member,confirmation,confirmed:true})).ok,false);
+  }
   assert.equal(f.calls.some(c=>c[0]==="rpc"),false);
-  assert.equal((await f.wallets.deleteWallet({walletId:member,confirmed:true,userId:"spoof"})).ok,true);
+  assert.equal((await f.wallets.deleteWallet({walletId:member,confirmation:"delete",userId:"spoof"})).ok,true);
   assert.equal(JSON.stringify(f.calls.find(c=>c[0]==="rpc")),JSON.stringify(["rpc","delete_own_wallet",{p_wallet_id:member}]));
 });
 

@@ -1,4 +1,5 @@
 "use client";
+import { unstable_rethrow } from "next/navigation";
 import { register } from "@/app/auth/actions";
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
@@ -63,7 +64,7 @@ export default function RegisterForm() {
     if (loading) return;
     setLoading(true);
     try { const result = await register(submitted); setFormError(result.message); setRegistered(result.ok); }
-    catch { setFormError("Unable to register right now. Please try again."); }
+    catch (error) { unstable_rethrow(error); setFormError("Unable to register right now. Please try again."); }
     finally { setLoading(false); setValues(v => ({ ...v, password: "", confirm: "" })); }
   }
   return (

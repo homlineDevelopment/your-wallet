@@ -86,7 +86,7 @@
 .dashboard [data-ui="wallet-card-footer"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 24px; border-top: 1px solid #ffffff0a; font-size: 13px; color: #a0a8b8; }
 .dashboard [data-ui="wallet-card-footer"] > span { display: flex; align-items: center; gap: 8px; }
 .dashboard [data-ui="record-dot"] { width: 5px; height: 5px; border-radius: 50%; background: #a0a8b8; }
-.dashboard [data-ui="wallet-card-footer"] button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; transition: background-color 150ms,color 150ms; }
+.dashboard [data-ui="wallet-card-footer"] button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 8px; border-radius: 4px; transition: background-color 150ms,color 150ms; }
 .dashboard [data-ui="wallet-card-footer"] button:hover { color: #ff9da9; background: #ff9da90d; }
 .dashboard [data-ui="shortcut"] { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; border: 1px solid var(--line); background: #101521; border-radius: 8px; padding: 24px; margin-bottom: 16px; transition: border-color 150ms ease-out,transform 150ms ease-out; }
 .dashboard [data-ui="shortcut"]:hover { border-color: #5ab9fc66; transform: translateY(-2px); }

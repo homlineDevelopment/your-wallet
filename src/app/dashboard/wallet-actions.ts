@@ -5,10 +5,10 @@ import { requireActiveAccount } from "@/lib/auth/roles";
 import { validUuid } from "@/lib/finance/validation";
 import { allowAuth } from "@/lib/auth/rate-limit";
 
-export async function deleteWallet(input: { walletId: string; confirmed: boolean }) {
+export async function deleteWallet(input: { walletId: string; confirmation: string }) {
   const { supabase, user } = await requireActiveAccount();
-  if (!input || !validUuid(input.walletId) || input.confirmed !== true)
-    return { ok: false, message: "Confirm which wallet you want to delete." };
+  if (!input || !validUuid(input.walletId) || input.confirmation !== "delete")
+    return { ok: false, message: "Type delete to confirm wallet deletion." };
   if (!await allowAuth("wallet-delete", user.id)) return { ok: false, message: "Too many requests. Try again shortly." };
   try {
     const result = await supabase.rpc("delete_own_wallet", { p_wallet_id: input.walletId });

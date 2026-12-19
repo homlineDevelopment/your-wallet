@@ -77,22 +77,22 @@ test("registration allowlists metadata without copying browser roles", async () 
   assert.equal(calls.length, 1);
 });
 
-test("a retriable profile failure does not misreport a successfully created Auth account", async () => {
-  for (const options of [{ profile: false }, { profileError: true }]) {
+test("signup sessions go directly to the protected dashboard even when profile setup needs retry", async () => {
+  for (const options of [{}, { profile: false }, { profileError: true }]) {
     const f = fixture({ ...options, signupSession: true });
-    const result = await f.actions.register({ phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
-    assert.equal(result.ok, true);
-    assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
+    await assert.rejects(f.actions.register({ phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" }), e => e.redirect === "/dashboard");
+    assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile"]);
   }
 });
 
-test("auto-confirmed signup returns to sign-in without retaining the automatic session", async () => {
-  const f = fixture({ signupSession: true });
-  const result = await f.actions.register({ phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" });
-  assert.equal(result.ok, true);
-  assert.match(result.message, /Account created.*sign in/);
-  assert.doesNotMatch(result.message, /verify|verification|inbox/);
-  assert.deepEqual(f.calls.map(c => c[0]), ["signup", "profile", "logout"]);
+test("signup without a verified session asks for confirmation and never creates a password login request", async () => {
+  const input = { phone: "+919876543210", fullName: "Alice", email: "a@example.com", password: "abcdef", confirm: "abcdef" };
+  const noSession = fixture();
+  assert.match((await noSession.actions.register(input)).message, /Check your email/);
+  assert.deepEqual(noSession.calls.map(c => c[0]), ["signup"]);
+  const unverified = fixture({ signupSession: true, verified: false });
+  assert.match((await unverified.actions.register(input)).message, /Check your email/);
+  assert.deepEqual(unverified.calls.map(c => c[0]), ["signup", "logout"]);
 });
 
 test("email-and-phone registration works without username and rejects short or mismatched passwords", async () => {
@@ -100,7 +100,7 @@ test("email-and-phone registration works without username and rejects short or m
   const f = fixture();
   const result = await f.actions.register(input);
   assert.equal(result.ok, true);
-  assert.match(result.message, /Account created.*sign in/);
+  assert.match(result.message, /Account created.*Check your email/);
   assert.equal(f.calls.length, 1);
   for (const bad of [{ password: "short", confirm: "short" }, { confirm: "different" }]) {
     const rejected = fixture();

@@ -16,7 +16,5 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.verifyOtp({ token_hash, type });
   if (error || !data.user?.email_confirmed_at || data.user.is_anonymous) return finish("/login?status=invalid-link");
   if (!await ensureProfile(supabase, data.user)) return finish("/auth/complete-profile");
-  const signedOut = await supabase.auth.signOut({ scope: "local" });
-  if (signedOut.error) return finish("/login?status=retry");
-  return finish("/login?status=verified");
+  return finish("/dashboard");
 }

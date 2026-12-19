@@ -44,7 +44,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
                 <div data-ui="wallet-identity"><h3>{bank.name}</h3><p>Created {createdDate(bank.created_at)}</p></div>
                 <span data-ui="wallet-open">Open wallet <span className="sr-only">{bank.name}</span><ArrowUpRight size={19} /></span>
               </Link>
-              <div data-ui="wallet-card-footer"><span><span data-ui="record-dot" aria-hidden="true" />INR records</span><button type="button" onClick={() => { setNotice(null); setDeleting(bank); }} aria-label={`Delete wallet ${bank.name}`} title="Delete wallet"><Trash2 size={16} /></button></div>
+              <div data-ui="wallet-card-footer"><span><span data-ui="record-dot" aria-hidden="true" />INR records</span><button type="button" onClick={() => { setNotice(null); setDeleting(bank); }} aria-label={`Delete wallet ${bank.name}`} title="Delete wallet"><Trash2 size={16} /><span>Delete wallet</span></button></div>
             </article>)}</div>}
           {ownerAge !== null && <p data-ui="age-note">Estimated owner age: {ownerAge}. Earnings estimates use the date your age was recorded.</p>}
         </section>
