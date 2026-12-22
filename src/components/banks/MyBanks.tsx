@@ -57,7 +57,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
         </aside>
       </div>
     </main>
-    <footer data-ui="workspace-footer"><span>Your Wallet</span><span>INR &middot; Asia/Kolkata</span></footer>
+    <footer data-ui="workspace-footer"><span>Pockwall</span><span>INR &middot; Asia/Kolkata</span></footer>
     {creating && <CreateBankDialog ownerAge={ownerAge} onClose={() => setCreating(false)} onCreated={(_bankId, warning) => { setCreating(false); setNotice({ message: warning ?? "Wallet created. Your financial space is ready.", warning: Boolean(warning) }); }} />}
     {deleting && <DeleteWalletDialog wallet={deleting} onClose={() => setDeleting(null)} onDeleted={message => { setDeleting(null); setNotice({ message, warning: false }); void refreshPlanning(true); }} />}
   </div>;

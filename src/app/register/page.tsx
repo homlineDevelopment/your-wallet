@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AuthShell from "@/components/auth/AuthShell";
 import RegisterForm from "@/components/auth/RegisterForm";
 
-export const metadata: Metadata = { title: "Create account — Your Wallet" };
+export const metadata: Metadata = { title: "Create account — Pockwall" };
 export default function RegisterPage() {
   return <AuthShell premium><RegisterForm /></AuthShell>;
 }

@@ -61,7 +61,7 @@ export default function BankWorkspace({ bank, username, snapshot: serverSnapshot
         </> : <FinancialSummary report={snapshot.report} today={today} />}
       </div>}
     </main>
-    <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-5 text-[10px] text-zinc-600 sm:px-6"><span>Your Wallet</span><span>Recorded cash flow · INR · Asia/Kolkata</span></footer>
+    <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-2 px-4 py-5 text-[10px] text-zinc-600 sm:px-6"><span>Pockwall</span><span>Recorded cash flow · INR · Asia/Kolkata</span></footer>
     {modal?.mode === "delete" ? <DeleteTransactionDialog bankId={bank.id} transaction={modal.transaction} onClose={() => setModal(null)} onDeleted={() => refreshed("Transaction deleted.")} />
       : modal && <TransactionDialog bankId={bank.id} type={modal.mode === "add" ? modal.type : modal.transaction.transaction_type} transaction={modal.mode === "edit" ? modal.transaction : undefined} today={today} onClose={() => setModal(null)} onSaved={() => refreshed(modal.mode === "edit" ? "Transaction updated." : "Transaction saved.")} />}
   </div>;

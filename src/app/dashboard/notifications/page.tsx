@@ -5,7 +5,7 @@ import NotificationList from "@/components/planning/NotificationList";
 import { requireActiveAccount } from "@/lib/auth/roles";
 import { loadOverview, parseNotice } from "@/lib/planning/data";
 
-export const metadata = { title: "Notifications — Your Wallet" };
+export const metadata = { title: "Notifications — Pockwall" };
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { supabase, user, role } = await requireActiveAccount();
   if (role !== "USER") redirect("/admin/dashboard");

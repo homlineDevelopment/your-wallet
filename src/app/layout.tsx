@@ -6,8 +6,8 @@ const display = Bebas_Neue({ weight: "400", subsets: ["latin"], variable: "--fon
 const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Your Wallet",
-  description: "A private, simple place to record your income and expenses. Your money, clearly organised. Not a bank.",
+  title: "Pockwall",
+  description: "Pockwall is a private, simple place to record your income and expenses. Your money, clearly organised. Not a bank.",
 };
 export const viewport: Viewport = { colorScheme: "dark", themeColor: "#09090b" };
 

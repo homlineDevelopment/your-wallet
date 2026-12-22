@@ -3,7 +3,7 @@ import { requireActiveAccount } from "@/lib/auth/roles";
 import BankHeader from "@/components/banks/BankHeader";
 import PhoneSettings from "@/components/auth/PhoneSettings";
 
-export const metadata = { title: "Account — Your Wallet" };
+export const metadata = { title: "Account — Pockwall" };
 export default async function AccountPage() {
   const { supabase, user, role } = await requireActiveAccount();
   if (role !== "USER") redirect("/admin/dashboard");
