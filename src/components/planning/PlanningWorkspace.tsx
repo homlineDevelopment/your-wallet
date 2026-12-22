@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Plus, Target, CalendarClock, History, Pencil, Pause, Play, X, Check } from "lucide-react";
 import { formatDate, formatMoney, indianToday } from "@/lib/finance/money";
 import { goalProgress, occurrenceStatus, paymentTotals } from "@/lib/planning/calculations";
 import type { PlanningData } from "@/lib/planning/types";
 import { usePlanning } from "./PlanningProvider";
-import PlanningDialog, { type PlanningModal } from "./PlanningDialog";
+import type { PlanningModal } from "./PlanningDialog";
+const PlanningDialog = dynamic(() => import("./PlanningDialog"), {
+  loading: () => <p role="status" className="notice-info">Opening planning form…</p>,
+});
 
 export default function PlanningWorkspace({ module, data }: { module: "goals" | "payments"; data: PlanningData }) {
   const { hydrate } = usePlanning();

@@ -15,7 +15,7 @@ function fixture({data={id,name:'Travel'},error=null,throws=false}={}) {
   const query={update(row){calls.push(['update',row]);return this},eq(k,v){calls.push(['eq',k,v]);return this},is(k,v){calls.push(['is',k,v]);return this},select(){return this},async maybeSingle(){if(throws)throw Error('private detail');return {data,error}}};
   const actions=load('src/app/dashboard/wallet-actions.ts',{
     'next/cache':{revalidatePath:path=>calls.push(['refresh',path])},
-    '@/lib/auth/roles':{requireActiveAccount:async()=>{calls.push(['auth']);return {user:{id:'owner'},supabase:{from:table=>{calls.push(['from',table]);return query}}}}},
+    '@/lib/auth/roles':{requireSession:async()=>{calls.push(['auth']);return {user:{id:'owner'},supabase:{from:table=>{calls.push(['from',table]);return query}}}}},
     '@/lib/finance/validation':{validUuid:v=>v===id},
     '@/lib/auth/rate-limit':{},'@/lib/banks/validation':validation,
   });

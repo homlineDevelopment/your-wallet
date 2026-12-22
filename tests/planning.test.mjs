@@ -47,21 +47,25 @@ test("planning validates exact amounts, finite calendar dates, confirmations and
 
 function fixture({ role = "USER", denied = false, error = null } = {}) {
   const calls = [];
-  const supabase = { rpc: async (name,args) => { calls.push(["rpc",name,args]); return { error, data: null }; } };
+  const supabase = { rpc: async (name,args) => { calls.push(["rpc",name,args]); return { error: role !== "USER" ? { code: "42501" } : error, data: null }; } };
   const actions = load("src/app/dashboard/planning-actions.ts", {
     "next/cache": { revalidatePath: (...args) => calls.push(["refresh",...args]) },
     "next/navigation": { redirect: redirect => { throw { redirect }; } },
-    "@/lib/auth/roles": { requireActiveAccount: async () => { calls.push(["guard"]); if (denied) throw { redirect: "/account-unavailable" }; return { role, supabase, user: { id: "verified-owner" } }; } },
+    "@/lib/auth/roles": { requireSession: async () => { calls.push(["session"]); if (denied) throw { redirect: "/login" }; return { supabase, user: { id: "verified-owner" } }; }, requireActiveAccount: async () => { calls.push(["guard"]); if (denied) throw { redirect: "/account-unavailable" }; return { role, supabase, user: { id: "verified-owner" } }; } },
     "@/lib/planning/data": { loadOverview: async () => ({ status: "ready", data: {} }), planningFailure: () => ({ status: "error", message: "Unavailable" }) },
     "@/lib/planning/validation": validation, "@/lib/finance/validation": financeValidation,
   });
   return { actions, calls };
 }
-test("server actions deny admins and suspended callers before invoking financial RPCs", async () => {
-  for (const options of [{ role: "ADMIN" }, { denied: true }]) {
+test("planning actions reject invalid sessions before RPC and respect transactional database authorization failures", async () => {
+  const signedOut = fixture({ denied: true });
+  await assert.rejects(signedOut.actions.mutatePlanning(input), e => e.redirect === "/login");
+  assert.equal(signedOut.calls.some(c => c[0] === "rpc"), false);
+  for (const options of [{ role: "ADMIN" }, { error: { code: "42501" } }]) {
     const f = fixture(options);
-    await assert.rejects(f.actions.mutatePlanning(input), e => e.redirect === (options.denied ? "/account-unavailable" : "/admin/dashboard"));
-    assert.equal(f.calls.some(c => c[0] === "rpc"), false);
+    assert.equal((await f.actions.mutatePlanning(input)).ok, false);
+    assert.equal(f.calls.filter(c => c[0] === "rpc").length, 1);
+    assert.equal(f.calls.some(c => c[0] === "guard" || c[0] === "refresh"), false);
   }
 });
 test("server actions allowlist RPC inputs and never forward browser ownership or roles", async () => {

@@ -28,10 +28,11 @@ function fixture({ role = "USER", blocked, profile = true, profileError = false,
   const dependencies = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "next/navigation": { redirect: redirect => { throw { redirect }; } },
-    "@/lib/auth/roles": { requireActiveAccount: async () => {
+    "@/lib/auth/roles": { loadUserPageData: async read => {
       calls.push("guard");
       if (blocked) throw { redirect: blocked };
-      return { supabase, user, role };
+      if (role !== "USER") throw { redirect: "/admin/dashboard" };
+      return { supabase, user, role, data: await read({ supabase, user }) };
     } },
     "@/lib/auth/profile": { ensureProfile: async (_client, identity) => {
       calls.push("recover-profile");
@@ -62,7 +63,7 @@ test("existing accounts enter wallets without another Auth lookup or profile wri
   assert.deepEqual(f.calls, ["guard", "profiles", "banks"]);
 });
 
-test("signed-out and suspended accounts are denied before any private reads or profile writes", async () => {
+test("dashboard guard failures prevent rendering or missing-profile recovery", async () => {
   for (const blocked of ["/login", "/account-unavailable"]) {
     const f = fixture({ blocked, profile: false });
     await assert.rejects(f.enter(), e => e.redirect === blocked);

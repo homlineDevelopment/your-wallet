@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireActiveAccount } from "@/lib/auth/roles";
+import { requireSession } from "@/lib/auth/roles";
 import { validUuid } from "@/lib/finance/validation";
 import { allowAuth } from "@/lib/auth/rate-limit";
 import { normalizeWalletName } from "@/lib/banks/validation";
@@ -10,7 +10,8 @@ export async function renameWallet(input: { walletId: string; name: string }) {
   const name = normalizeWalletName(input?.name);
   if (!input || !validUuid(input.walletId) || !name)
     return { ok: false, message: "Enter a wallet name between 1 and 80 characters." };
-  const { supabase, user } = await requireActiveAccount();
+  // The owner-scoped UPDATE's RLS verifies live account state in the same write.
+  const { supabase, user } = await requireSession();
   try {
     const result = await supabase.from("banks").update({ name })
       .eq("id", input.walletId).eq("user_id", user.id).is("archived_at", null)
@@ -25,7 +26,8 @@ export async function renameWallet(input: { walletId: string; name: string }) {
 }
 
 export async function deleteWallet(input: { walletId: string; confirmation: string }) {
-  const { supabase, user } = await requireActiveAccount();
+  // delete_own_wallet verifies live account state and ownership atomically.
+  const { supabase, user } = await requireSession();
   if (!input || !validUuid(input.walletId) || input.confirmation !== "delete")
     return { ok: false, message: "Type delete to confirm wallet deletion." };
   if (!await allowAuth("wallet-delete", user.id)) return { ok: false, message: "Too many requests. Try again shortly." };

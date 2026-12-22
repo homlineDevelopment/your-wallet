@@ -16,7 +16,7 @@ function fixture(options = {}) {
   const deps = {
     "next/cache": { revalidatePath: path => calls.push(["refresh",path]) },
     "@/lib/auth/roles": { requireAdmin: async () => { calls.push(["guard"]); if (options.denied) throw Error("denied"); return { user: { id:actor }, supabase }; },
-      requireActiveAccount: async () => { calls.push(["guard"]); if (options.denied) throw Error("denied"); return { user: { id:actor }, supabase }; } },
+      requireSession: async () => { calls.push(["guard"]); if (options.denied) throw Error("denied"); return { user: { id:actor }, supabase }; } },
     "@/lib/auth/rate-limit": { allowAuth: async () => !options.limited },
     "@/lib/finance/validation": { validUuid: value => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value) },
     "@/lib/banks/validation": { normalizeWalletName: value => typeof value === "string" ? value.trim() : null },

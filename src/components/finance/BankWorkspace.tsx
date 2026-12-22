@@ -11,8 +11,9 @@ import type { BankSnapshot, TransactionRecord, TransactionType } from "@/lib/fin
 import FinancialCards from "./FinancialCards";
 import { usePlanning } from "@/components/planning/PlanningProvider";
 import { selectSnapshotPage } from "@/lib/finance/pagination";
-import TransactionDialog from "./TransactionDialog";
-import DeleteTransactionDialog from "./DeleteTransactionDialog";
+const dialogLoading = () => <p role="status" className="notice-info">Opening transaction form…</p>;
+const TransactionDialog = dynamic(() => import("./TransactionDialog"), { loading: dialogLoading });
+const DeleteTransactionDialog = dynamic(() => import("./DeleteTransactionDialog"), { loading: dialogLoading });
 import TransactionHistory from "./TransactionHistory";
 const FinancialSummary = dynamic(() => import("./FinancialSummary"), {
   loading: () => <p role="status" className="text-sm text-zinc-400">Loading summary...</p>,

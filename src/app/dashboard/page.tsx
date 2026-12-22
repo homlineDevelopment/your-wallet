@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireActiveAccount } from "@/lib/auth/roles";
+import { loadUserPageData } from "@/lib/auth/roles";
 import { ensureProfile } from "@/lib/auth/profile";
 import { indianToday } from "@/lib/finance/money";
 import { ageAt, estimatedBirthDate } from "@/lib/finance/report";
@@ -14,11 +14,9 @@ import BankWorkspace from "@/components/finance/BankWorkspace";
 export const metadata: Metadata = { title: "My Wallets — Pockwall" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bank?: string; page?: string; tab?: string }> }) {
-  const { supabase, user, role } = await requireActiveAccount();
-  if (role === "ADMIN") redirect("/admin/dashboard");
   const params = await searchParams;
   // Both reads use the verified owner and RLS; neither depends on the other.
-  const [profile, selection] = await Promise.all([
+  const { supabase, user, data: [profile, selection] } = await loadUserPageData(async ({ supabase, user }) => Promise.all([
     supabase.from("profiles")
       .select("full_name, username, age_at_reference, age_reference_date").eq("user_id", user.id).maybeSingle(),
     (async () => {
@@ -31,7 +29,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         .eq("user_id", user.id).is("archived_at", null).order("created_at", { ascending: false }).order("id");
       return { bank: null, banks };
     })(),
-  ]);
+  ] as const));
   if (profile.error) throw new Error("Unable to load your profile. Please retry.");
   if (!profile.data) {
     // Only interrupted/new setups need an Auth user lookup and profile write.

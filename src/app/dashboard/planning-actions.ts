@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireActiveAccount } from "@/lib/auth/roles";
+import { requireActiveAccount, requireSession } from "@/lib/auth/roles";
 import { planningFailure } from "@/lib/planning/data";
 import { validatePlanning } from "@/lib/planning/validation";
 import { validUuid } from "@/lib/finance/validation";
@@ -16,7 +16,9 @@ async function account() {
 export async function mutatePlanning(input: PlanningMutation) {
   const invalid = validatePlanning(input);
   if (invalid) return { ok: false, message: invalid };
-  const { supabase } = await account();
+  // Every mutation RPC derives its owner through private.planning_owner(),
+  // checking current USER role, verification and suspension in that transaction.
+  const { supabase } = await requireSession();
   let rpc: string;
   let args: Record<string, unknown>;
   switch (input.kind) {
@@ -46,7 +48,7 @@ export async function mutatePlanning(input: PlanningMutation) {
 }
 export async function readNotifications(id?: string, all = false) {
   if ((!all && !validUuid(id)) || typeof all !== "boolean") return { ok: false as const };
-  const { supabase, user } = await account();
+  const { supabase, user } = await requireSession();
   const r = await supabase.rpc("read_planning_notifications", { p_id: id ?? null, p_all: all });
   if (r.error) return { ok: false as const };
   // Reading a notification doesn't require recalculating every wallet balance

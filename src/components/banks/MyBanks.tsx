@@ -2,13 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { ArrowUpRight, Check, CircleAlert, Wallet, Loader2, Plus, RefreshCw, Trash2, Target, CalendarClock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { usePlanning } from "@/components/planning/PlanningProvider";
 import BankHeader from "./BankHeader";
-import CreateBankDialog from "./CreateBankDialog";
-import DeleteWalletDialog from "./DeleteWalletDialog";
-import RenameWalletDialog from "./RenameWalletDialog";
+const dialogLoading = () => <p role="status" className="notice-info">Opening wallet form…</p>;
+const CreateBankDialog = dynamic(() => import("./CreateBankDialog"), { loading: dialogLoading });
+const DeleteWalletDialog = dynamic(() => import("./DeleteWalletDialog"), { loading: dialogLoading });
+const RenameWalletDialog = dynamic(() => import("./RenameWalletDialog"), { loading: dialogLoading });
 
 export type BankRecord = { id: string; name: string; created_at: string };
 type Props = { banks: BankRecord[]; fullName: string; username: string; ownerAge: number | null; loadError: boolean };

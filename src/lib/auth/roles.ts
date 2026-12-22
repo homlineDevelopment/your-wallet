@@ -21,19 +21,42 @@ export async function readAccountAccess(supabase: Awaited<ReturnType<typeof crea
 
 // React cache deduplicates layout/page checks only within this server render.
 // No shared data cache or JWT role/status claims are used for authorization.
-export const requireActiveAccount = cache(async () => {
+export const requireSession = cache(async () => {
   const supabase = await createClient();
   // Verify the token signature instead of fetching the Auth user over the
-  // network on every navigation. The database RPC below independently checks
-  // the current Auth row, email verification, anonymity, role and suspension.
+  // network on every navigation. This establishes identity only; every caller
+  // must also use current account authorization, live RLS or a guarded RPC.
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (error || !claims?.sub || claims.role !== "authenticated" || claims.is_anonymous) redirect("/login");
+  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
+  return { supabase, user };
+});
+
+export const requireActiveAccount = cache(async () => {
+  const { supabase, user } = await requireSession();
   const access = await readAccountAccess(supabase);
   if (access.status !== "ACTIVE") redirect("/account-unavailable");
-  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
   return { supabase, user, role: access.role };
 });
+
+/** Only use for reads already protected by live RLS or a guarded USER RPC.
+ * Start those reads alongside access verification, but never return their
+ * values (or errors) until the current role/status has been authorized.
+ */
+export async function loadUserPageData<T>(read: (session: Awaited<ReturnType<typeof requireSession>>) => Promise<T>) {
+  const session = await requireSession();
+  const [account, result] = await Promise.all([
+    requireActiveAccount().then(account => {
+      if (account.role !== "USER") redirect("/admin/dashboard");
+      return account;
+    }),
+    Promise.resolve().then(() => read(session)).then(
+      data => ({ ok: true as const, data }), error => ({ ok: false as const, error })),
+  ]);
+  if (!result.ok) throw result.error;
+  return { ...account, data: result.data };
+}
 
 /** Invoke inside every administrative page and operation before privileged work. */
 export async function requireAdmin() {

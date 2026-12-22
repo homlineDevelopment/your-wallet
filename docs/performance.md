@@ -46,3 +46,15 @@ invalidation, retry after failure, private endpoint authorization/cache headers,
 small-wallet pagination and modified links, as well as the existing financial
 and database suite. Real browser timing varies with cold starts and connection
 speed; HTTP smoke measurements do not simulate browser dispatcher waiting.
+
+## Additional response-time pass
+
+Protected wallet, savings, payment, notifications and account pages now start their independently RLS-protected or guarded-RPC reads alongside current account authorization. The verified identity/client is deduplicated within the server render. No read result or read error is exposed before the live active USER check passes. Signed-out requests start no protected read, and admin/suspended redirects do not wait for a slower data read. This removes one sequential database round trip from those page critical paths without caching access decisions.
+
+Wallet rename/deletion and planning mutations now verify the signed session and rely on the existing UPDATE RLS or transactional database function for live verification, suspension, role and ownership checks. They no longer make a separate current_account_access RPC before a write that checks that same database state again. Matching-expense searches retain their explicit account/role guard. Admin functions retain their administrative guards. No policy, grant, trigger, schema, amount guard or request limit changed.
+
+Wallet, transaction and planning dialogs are split into on-demand chunks. The dashboard component-manifest chunk set decreased from about 77 KiB to 60 KiB uncompressed compared with the previous build. This is a build artifact comparison, not total browser transfer or a promised reduction in transaction time; framework code, compression and network caching are separate.
+
+Public HTTP checks before deployment showed warm login requests around 130–340 ms from this workspace, while initial unsigned protected requests had higher cold-request overhead. These are not authenticated wallet benchmarks. Tests verify overlap, single identity verification, permission/error gating, fast admin routing, transactional RPC denials and live database RLS, including suspended-wallet rename. Full production build and lint remain required. No Supabase migration or new environment setting is needed for this pass.
+
+Verification for this pass: 151 tests passed, targeted ESLint passed, and the production build passed. Live public-page measurements exclude a signed-in account; authenticated end-to-end speed improvements are inferred from the eliminated network dependencies and require checking with an actual user session after deployment.
