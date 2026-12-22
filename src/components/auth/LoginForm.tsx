@@ -77,10 +77,10 @@ export default function LoginForm({ message = "" }: { message?: string }) {
           autoComplete="current-password" placeholder="Enter your password"
           value={values.password} onChange={update("password")} error={errors.password}
           labelAside={
-            <button suppressHydrationWarning type="button" onClick={() => setFormError("Password reset isn’t connected yet.")}
+            <Link href="/forgot-password"
               className="text-[11px] text-zinc-400 transition hover:text-foreground">
               Forgot password?
-            </button>
+            </Link>
           }
         />
         <SubmitButton loading={loading} loadingText="Signing in…">Sign In</SubmitButton>

@@ -16,11 +16,11 @@ export async function resetRecoveredPassword(input: { tokenHash: string; passwor
     // authorize a reset from a user ID, email field or an unrelated session.
     const verified = await supabase.auth.verifyOtp({ token_hash: input.tokenHash, type: "recovery" });
     if (verified.error || !verified.data.user?.email_confirmed_at || verified.data.user.is_anonymous)
-      return { message: "This password reset link is invalid or expired. Ask for a new reset email." };
+      return { message: "This password reset link is invalid or expired. Request a new reset email." };
     const result = await supabase.auth.updateUser({ password: input.password });
     if (result.error) {
       await supabase.auth.signOut({ scope: "local" });
-      return { message: "The password could not be changed. Ask for a new reset email and try a different strong password." };
+      return { message: "The password could not be changed. Request a new reset email and try a different strong password." };
     }
     const signedOut = await supabase.auth.signOut({ scope: "global" });
     if (signedOut.error) return { message: "Password changed, but sessions could not be signed out. Sign out before signing in again." };

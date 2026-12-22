@@ -19,6 +19,7 @@ function fixture(options = {}) {
       requireActiveAccount: async () => { calls.push(["guard"]); if (options.denied) throw Error("denied"); return { user: { id:actor }, supabase }; } },
     "@/lib/auth/rate-limit": { allowAuth: async () => !options.limited },
     "@/lib/finance/validation": { validUuid: value => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value) },
+    "@/lib/banks/validation": { normalizeWalletName: value => typeof value === "string" ? value.trim() : null },
     "@/lib/supabase/admin": { createAdminClient: () => { calls.push(["privileged"]); return { auth: {
       admin: { deleteUser: async (...args) => { calls.push(["delete",...args]); return { error: options.authError ? {} : null }; } },
       resetPasswordForEmail: async (...args) => { calls.push(["email",...args]); return { error: options.authError ? {} : null }; },
