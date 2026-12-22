@@ -11,6 +11,6 @@ export default function BankHeader({ username, fullName }: { username: string; f
     <div data-ui="brand-lockup"><Brand href="/dashboard" /><p>Personal finance</p></div>
     <div data-ui="header-inner"><span data-ui="workspace-label"><Wallet size={17} strokeWidth={1.5} />Your workspace</span><div data-ui="header-actions"><Link href="/dashboard/account" data-ui="profile-link" aria-label="Your account"><span data-ui="avatar" aria-hidden="true">{initial || "U"}</span><span data-ui="profile-copy"><strong>{fullName || "Personal account"}</strong><span>{username}</span></span></Link><NotificationBell /><LogoutButton /></div></div>
     <PlanningNavigation />
-    <div data-ui="sidebar-note"><span>Personal records</span><p>Wallets and planning</p><span>Recorded in INR</span></div>
+    <div data-ui="sidebar-note"><span>Personal workspace &middot; INR</span></div>
   </header>;
 }
