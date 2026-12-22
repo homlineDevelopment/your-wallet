@@ -42,6 +42,12 @@ test("wallet deletion is owner-only, atomic and complete; Auth deletion cleans a
         values ('${tx}','${owner}','${wallet}','${folder}','Record',100,'Income');
     `);
     await asUser(other);
+    assert.equal((await db.query("update public.banks set name='Not mine' where id=$1 returning id", [wallet])).rows.length, 0);
+    await asUser(owner);
+    assert.equal((await db.query("update public.banks set name='Renamed wallet' where id=$1 returning name", [wallet])).rows[0].name, "Renamed wallet");
+    assert.equal((await db.query("select * from public.transactions where transaction_id=$1 and bank_id=$2", [tx, wallet])).rows.length, 1);
+    assert.equal((await db.query("select name from public.banks where id=$1", [kept])).rows[0].name, "Keep me");
+    await asUser(other);
     await assert.rejects(db.query("select public.delete_own_wallet($1)", [wallet]), e => e.code === "42501");
     await assert.rejects(db.query("select public.admin_user_count()"), e => e.code === "42501");
     await assert.rejects(db.query("select public.admin_account_target($1)", [owner]), e => e.code === "42501");

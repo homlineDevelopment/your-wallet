@@ -86,7 +86,8 @@
 .dashboard [data-ui="wallet-card-footer"] > span { display: flex; align-items: center; gap: 8px; }
 .dashboard [data-ui="record-dot"] { width: 5px; height: 5px; border-radius: 50%; background: #adb7af; }
 .dashboard [data-ui="wallet-card-footer"] button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 8px; border-radius: 4px; transition: background-color 150ms,color 150ms; }
-.dashboard [data-ui="wallet-card-footer"] button:hover { color: #ff9da9; background: #ff9da90d; }
+.dashboard [data-ui="wallet-card-footer"] button:hover { color: var(--p-accent); background: #69c2810d; }
+.dashboard [data-ui="wallet-card-footer"] button[title="Delete wallet"]:hover { color: #ff9da9; background: #ff9da90d; }
 .dashboard [data-ui="shortcut"] { display: flex; align-items: center; gap: 16px; border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 20px; min-width: 0; transition: border-color 150ms ease-out,transform 150ms ease-out; }
 .dashboard [data-ui="shortcut"]:hover { border-color: #69c28166; transform: translateY(-2px); }
 .dashboard [data-ui="shortcut"] > svg { color: #adb7af; }

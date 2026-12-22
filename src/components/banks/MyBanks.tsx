@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Check, CircleAlert, Wallet, Loader2, Plus, RefreshCw, Trash2, Target, CalendarClock } from "lucide-react";
+import { ArrowUpRight, Check, CircleAlert, Wallet, Loader2, Plus, RefreshCw, Trash2, Target, CalendarClock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { usePlanning } from "@/components/planning/PlanningProvider";
 import BankHeader from "./BankHeader";
 import CreateBankDialog from "./CreateBankDialog";
 import DeleteWalletDialog from "./DeleteWalletDialog";
+import RenameWalletDialog from "./RenameWalletDialog";
 
 export type BankRecord = { id: string; name: string; created_at: string };
 type Props = { banks: BankRecord[]; fullName: string; username: string; ownerAge: number | null; loadError: boolean };
@@ -21,6 +22,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
   const { refresh: refreshPlanning } = usePlanning();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<BankRecord | null>(null);
+  const [renaming, setRenaming] = useState<BankRecord | null>(null);
   const [notice, setNotice] = useState<{ message: string; warning: boolean } | null>(null);
   const [refreshing, startRefresh] = useTransition();
   function refresh() { startRefresh(() => router.refresh()); }
@@ -45,7 +47,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
                 <div data-ui="wallet-identity"><h3>{bank.name}</h3><p>Created {createdDate(bank.created_at)}</p></div>
                 <span data-ui="wallet-open">Open wallet <span className="sr-only">{bank.name}</span><ArrowUpRight size={19} /></span>
               </Link>
-              <div data-ui="wallet-card-footer"><span><span data-ui="record-dot" aria-hidden="true" />INR records</span><button type="button" onClick={() => { setNotice(null); setDeleting(bank); }} aria-label={`Delete wallet ${bank.name}`} title="Delete wallet"><Trash2 size={16} /><span>Delete wallet</span></button></div>
+              <div data-ui="wallet-card-footer"><button type="button" onClick={() => { setNotice(null); setRenaming(bank); }} aria-label={`Rename wallet ${bank.name}`} title="Rename wallet"><Pencil size={16} /><span>Rename</span></button><button type="button" onClick={() => { setNotice(null); setDeleting(bank); }} aria-label={`Delete wallet ${bank.name}`} title="Delete wallet"><Trash2 size={16} /><span>Delete wallet</span></button></div>
             </article>)}</div>}
         </section>
         <aside data-ui="quick-access" aria-labelledby="quick-access-title">
@@ -58,6 +60,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
     <footer data-ui="workspace-footer"><span>Pockwall</span><span>INR &middot; Asia/Kolkata</span></footer>
     {creating && <CreateBankDialog ownerAge={ownerAge} onClose={() => setCreating(false)} onCreated={(_bankId, warning) => { setCreating(false); setNotice({ message: warning ?? "Wallet created. Your financial space is ready.", warning: Boolean(warning) }); }} />}
     {deleting && <DeleteWalletDialog wallet={deleting} onClose={() => setDeleting(null)} onDeleted={message => { setDeleting(null); setNotice({ message, warning: false }); void refreshPlanning(true); }} />}
+    {renaming && <RenameWalletDialog wallet={renaming} onClose={() => setRenaming(null)} onRenamed={message => { setRenaming(null); setNotice({ message, warning: false }); void refreshPlanning(true); }} />}
   </div>;
 }
 

@@ -4,6 +4,25 @@ import { revalidatePath } from "next/cache";
 import { requireActiveAccount } from "@/lib/auth/roles";
 import { validUuid } from "@/lib/finance/validation";
 import { allowAuth } from "@/lib/auth/rate-limit";
+import { normalizeWalletName } from "@/lib/banks/validation";
+
+export async function renameWallet(input: { walletId: string; name: string }) {
+  const name = normalizeWalletName(input?.name);
+  if (!input || !validUuid(input.walletId) || !name)
+    return { ok: false, message: "Enter a wallet name between 1 and 80 characters." };
+  const { supabase, user } = await requireActiveAccount();
+  try {
+    const result = await supabase.from("banks").update({ name })
+      .eq("id", input.walletId).eq("user_id", user.id).is("archived_at", null)
+      .select("id, name").maybeSingle();
+    if (result.error) return { ok: false, message: result.error.code === "23505"
+      ? "A wallet with this name already exists. Choose a different name."
+      : "Wallet could not be renamed. Please try again." };
+    if (!result.data) return { ok: false, message: "Wallet unavailable. Refresh your wallets and try again." };
+  } catch { return { ok: false, message: "Connection interrupted. Please retry saving the wallet name." }; }
+  for (const path of ["/dashboard", "/dashboard/goals", "/dashboard/payments", "/dashboard/notifications"]) revalidatePath(path);
+  return { ok: true, message: "Wallet renamed." };
+}
 
 export async function deleteWallet(input: { walletId: string; confirmation: string }) {
   const { supabase, user } = await requireActiveAccount();
