@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check, CircleAlert, Wallet, Loader2, LockKeyhole, Plus, RefreshCw, Trash2, Target, CalendarClock } from "lucide-react";
 import Link from "next/link";
+import { usePlanning } from "@/components/planning/PlanningProvider";
 import BankHeader from "./BankHeader";
 import CreateBankDialog from "./CreateBankDialog";
 import DeleteWalletDialog from "./DeleteWalletDialog";
@@ -17,6 +18,7 @@ function createdDate(value: string) {
 
 export default function MyBanks({ banks, fullName, username, ownerAge, loadError }: Props) {
   const router = useRouter();
+  const { refresh: refreshPlanning } = usePlanning();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<BankRecord | null>(null);
   const [notice, setNotice] = useState<{ message: string; warning: boolean } | null>(null);
@@ -58,7 +60,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
     </main>
     <footer data-ui="workspace-footer"><span>Your Wallet</span><span>INR &middot; Asia/Kolkata</span></footer>
     {creating && <CreateBankDialog ownerAge={ownerAge} onClose={() => setCreating(false)} onCreated={(_bankId, warning) => { setCreating(false); setNotice({ message: warning ?? "Wallet created. Your financial space is ready.", warning: Boolean(warning) }); }} />}
-    {deleting && <DeleteWalletDialog wallet={deleting} onClose={() => setDeleting(null)} onDeleted={message => { setDeleting(null); setNotice({ message, warning: false }); }} />}
+    {deleting && <DeleteWalletDialog wallet={deleting} onClose={() => setDeleting(null)} onDeleted={message => { setDeleting(null); setNotice({ message, warning: false }); void refreshPlanning(true); }} />}
   </div>;
 }
 

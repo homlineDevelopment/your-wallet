@@ -165,7 +165,7 @@ test("planning migration: reservations, atomic payments, recurrence, privacy and
       await assert.rejects(createGoal(randomUUID()),e=>e.code==='42501');
       const pending=(await one("select id from public.payment_occurrences where status='PENDING' limit 1")).id;
       await assert.rejects(rpc("record_recurring_payment",[pending,randomUUID(),"1",today,null]),e=>e.code==='42501');
-      await assert.rejects(rpc("delete_own_wallet",[bank]));
+      await assert.rejects(db.query("delete from public.banks where id=$1",[bank]),e=>e.code==='42501');
       assert.equal((await one("select count(*)::int n from public.transactions where transaction_id=$1",[paidTx])).n,1);
     });
     await t.test("other users, admins, anonymous clients and suspended sessions cannot access private plans", async () => {

@@ -1,5 +1,7 @@
 # Savings Goals, Payment Reminders and Notifications
 
+Latest wallet deletion update: [Deleting funded wallets](delete-funded-wallets.md) allows an explicitly confirmed owner deletion to remove a funded wallet and all its linked savings/payment history. The additional `20261222000000` migration supersedes the earlier history-retention restriction described below.
+
 ## Delivery and activation
 
 The Next.js application now has `/dashboard/goals`, `/dashboard/payments` and

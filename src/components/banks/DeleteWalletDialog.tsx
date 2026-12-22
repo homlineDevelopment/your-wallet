@@ -26,7 +26,7 @@ export default function DeleteWalletDialog({ wallet, onClose, onDeleted }: {
       finally { busy.current = false; }
     });
   }
-  return <FinanceDialog title="Delete wallet?" description="This permanently deletes this wallet and all its income, expense and transaction records. This cannot be undone." busy={pending} onClose={onClose}>
+  return <FinanceDialog title="Delete wallet?" description="This permanently deletes this wallet, its recorded balance, transactions, savings goals and payment history. This cannot be undone." busy={pending} onClose={onClose}>
     <p className="mb-5 break-words rounded-xl border border-white/10 bg-black/20 p-4 text-sm font-semibold">{wallet.name}</p>
     <div className="mb-5"><TextField id="delete-wallet-confirmation" label='Type "delete" to confirm' autoComplete="off" autoCapitalize="none" spellCheck={false} value={confirmation} onChange={event => { setConfirmation(event.target.value); setError(""); }} disabled={pending} /></div>
     {error && <p role="alert" className="notice-error mb-4">{error}</p>}
