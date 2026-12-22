@@ -54,7 +54,6 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
           <div data-ui="section-heading"><h2 id="quick-access-title">Planning tools</h2></div>
           <Link href="/dashboard/goals" data-ui="shortcut" className="card"><Target size={24} strokeWidth={1.5} /><div><h3>Savings goals</h3><p>Reserve wallet funds for a target and track what remains.</p><span>View goals <ArrowUpRight size={17} /></span></div></Link>
           <Link href="/dashboard/payments" data-ui="shortcut" className="card"><CalendarClock size={24} strokeWidth={1.5} /><div><h3>Payment reminders</h3><p>Set a due date and keep upcoming payments in view.</p><span>View reminders <ArrowUpRight size={17} /></span></div></Link>
-          <div data-ui="workspace-note"><LockKeyhole size={18} /><p>Payments are recorded manually. Reminders never move money automatically.</p></div>
         </aside>
       </div>
     </main>
