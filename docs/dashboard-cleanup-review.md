@@ -55,3 +55,11 @@ These are reported openly rather than hidden or changed to promotional page layo
 4 gate warnings retained. Copy-action and heading heuristics target a marketing page; page/share metadata warnings refer to the local preview document. The deployed dashboard retains its own metadata and noindex settings.
 
 No owner-supplied artwork, stand-in forms or canonical-domain change is required. The existing live URL remains https://your-wallet-amdg.vercel.app.
+
+## Final visual and performance audit
+
+Reviewed screenshot previews at 1440, 1024, 820, 768 and 390px, plus a populated wallet at 390px. The first desktop/empty-phone previews used a system fallback font; later previews and gate runs used the bundled Funnel fonts. No runtime dependencies were added.
+
+The skill perf audit ran on the static preview at 1440 and 390. It reported zero layout shift, broken requests, long tasks or blocking time. It failed transfer size at both widths (about 3.7 MiB measured) because the isolated preview embeds font files, the full original logo and compiled CSS directly in its HTML. The oversized-logo warning is also from that unoptimized local fixture. These preview bytes are not shipped in the application: Next retains its existing font/CSS delivery and optimized Image component. This fixture audit is not a production performance pass and cannot measure authenticated login or API latency.
+
+The application production build passed and Vercel deployment c48889c completed successfully. No Supabase migration is needed.
