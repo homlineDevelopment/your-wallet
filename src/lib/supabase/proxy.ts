@@ -27,9 +27,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Refresh expiring sessions. Protected pages independently verify the signed
-  // identity and read current account permissions from the database.
-  await supabase.auth.getClaims();
+  // Only refresh expiring sessions here. getClaims() also verifies identity,
+  // which protected pages already do in requireSession(). With legacy signing
+  // keys that verification calls Auth over the network, delaying every page
+  // behind a duplicate request. Never use this unverified session to authorize
+  // access: pages/actions verify identity and live account permissions themselves.
+  await supabase.auth.getSession();
 
   // Preserve refreshed cookies and the SDK's cache-control headers.
   return response;
