@@ -69,7 +69,7 @@ function recovery(options={}) {
     "@/lib/auth/rate-limit":{allowAuth:async()=>!options.limited},
     "@/lib/supabase/server":{createClient:async()=>({auth:{
       verifyOtp:async args=>{calls.push(["verify",args]);return {error:options.invalid?{}:null,data:{user:{email_confirmed_at:"yes",is_anonymous:false}}}},
-      updateUser:async args=>{calls.push(["update",args]);return {error:options.failed?{}:null}},
+      updateUser:async args=>{calls.push(["update",args]);return {error:options.updateError ?? (options.failed?{}:null)}},
       signOut:async args=>{calls.push(["signout",args]);return {error:null}},
     }})},
   });
@@ -87,4 +87,22 @@ test("recovery requires a valid token and strong matching password before update
   await assert.rejects(f.actions.resetRecoveredPassword(recoveryInput),e=>e.message==="/login?status=password-reset");
   assert.equal(JSON.stringify(f.calls[0]),JSON.stringify(["verify",{token_hash:recoveryInput.tokenHash,type:"recovery"}]));
   assert.equal(JSON.stringify(f.calls.at(-1)),JSON.stringify(["signout",{scope:"global"}]));
+});
+
+test("recovery explains provider rejections and clears the recovery session without claiming success", async () => {
+  for (const [code, expected] of [
+    ["same_password", /different from your current password/],
+    ["weak_password", /password security requirements/],
+    ["over_request_rate_limit", /Wait a few minutes/],
+    ["reauthentication_needed", /additional verification/],
+    ["unexpected_failure", /password service could not complete/],
+  ]) {
+    const f = recovery({ updateError: { code, status: 422, message: "private provider details" } });
+    const result = await f.actions.resetRecoveredPassword(recoveryInput);
+    assert.match(result.message, expected);
+    assert.match(result.message, /new reset email/);
+    assert.doesNotMatch(result.message, /private provider details/);
+    assert.equal(JSON.stringify(f.calls.at(-1)), JSON.stringify(["signout", { scope: "local" }]));
+    assert.equal(f.calls.filter(call => call[0] === "update").length, 1);
+  }
 });

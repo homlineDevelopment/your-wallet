@@ -19,8 +19,24 @@ export async function resetRecoveredPassword(input: { tokenHash: string; passwor
       return { message: "This password reset link is invalid or expired. Request a new reset email." };
     const result = await supabase.auth.updateUser({ password: input.password });
     if (result.error) {
+      // Never log the error object: requests can contain recovery credentials.
+      console.error("Password recovery update rejected", {
+        code: result.error.code,
+        status: result.error.status,
+      });
       await supabase.auth.signOut({ scope: "local" });
-      return { message: "The password could not be changed. Request a new reset email and try a different strong password." };
+      // Verification consumes the token even when the password is rejected.
+      // Do not suggest retrying the same single-use link.
+      const nextStep = " Request a new reset email before trying again.";
+      if (result.error.code === "same_password")
+        return { message: "Choose a password different from your current password." + nextStep };
+      if (result.error.code === "weak_password")
+        return { message: "This password does not meet the account's password security requirements. Choose a longer, unique password with uppercase and lowercase letters, numbers and symbols." + nextStep };
+      if (result.error.code === "over_request_rate_limit")
+        return { message: "Too many password change attempts. Wait a few minutes." + nextStep };
+      if (result.error.code === "reauthentication_needed" || result.error.code === "reauthentication_not_valid")
+        return { message: "Supabase requires additional verification to change this password. Contact support if a fresh reset link still fails." + nextStep };
+      return { message: "The password service could not complete the change. If this continues with a fresh link, contact support." + nextStep };
     }
     const signedOut = await supabase.auth.signOut({ scope: "global" });
     if (signedOut.error) return { message: "Password changed, but sessions could not be signed out. Sign out before signing in again." };
