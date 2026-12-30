@@ -1,11 +1,44 @@
+import Link from "next/link";
+import { ChartNoAxesCombined, Settings2, ShieldCheck, Users } from "lucide-react";
 import Brand from "@/components/ui/Brand";
 import LogoutButton from "@/components/ui/LogoutButton";
-import styles from "@/app/dashboard/theme.module.css";
+import type { AdminSection } from "@/lib/admin/types";
+import AdminRefresh from "./AdminRefresh";
+import styles from "./Admin.module.css";
 
-export default function AdminShell({ email, children }: { email: string; children: React.ReactNode }) {
-  return <div className={styles.dashboard}><div className="flex min-h-dvh flex-col">
-    <header className="border-b border-white/10"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6"><Brand /><div className="flex min-w-0 items-center gap-4"><span className="hidden truncate text-xs text-zinc-400 sm:block">{email}</span><LogoutButton /></div></div></header>
-    <main id="admin-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">{children}</main>
-    <footer className="mx-auto w-full px-4 py-6 text-xs text-zinc-500 sm:px-6">Pockwall · Account administration</footer>
-  </div></div>;
+const sections = {
+  users: { icon: Users, title: "User info", copy: "Find users, review account details and manage access." },
+  activity: { icon: ChartNoAxesCombined, title: "User activity", copy: "Review wallets and manage account access. Balances include savings set aside." },
+  settings: { icon: Settings2, title: "Settings", copy: "Manage your administrator profile and password." },
+};
+
+export default function AdminShell({ email, section, children }: {
+  email: string; section: AdminSection; children: React.ReactNode;
+}) {
+  return <div className={styles.shell}>
+    <a href="#admin-content" className={styles.skip}>Skip to content</a>
+    <aside className={styles.side}>
+      <div className={styles.brand}><Brand href="/admin/dashboard" /><LogoutButton /></div>
+      <nav aria-label="Administration">
+        {Object.entries(sections).map(([key, { icon: Icon, title }]) =>
+          <Link key={key} prefetch={false} href={`/admin/dashboard?tab=${key}`} aria-current={section === key ? "page" : undefined}>
+            <Icon size={19} />{title}
+          </Link>)}
+      </nav>
+      <div className={styles.identity}>
+        <div><span className={styles.avatar}>{email[0]?.toUpperCase() ?? "A"}</span>
+          <div><strong>Administrator</strong><small title={email}>{email}</small></div>
+        </div>
+        <LogoutButton />
+      </div>
+    </aside>
+    <main id="admin-content" tabIndex={-1}>
+      <div className={styles.heading}>
+        <div><span><ShieldCheck size={16} />Administration</span><h1>{sections[section].title}</h1></div>
+        {section !== "settings" && <AdminRefresh />}
+      </div>
+      <p className={styles.description}>{sections[section].copy}</p>
+      {children}
+    </main>
+  </div>;
 }

@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
+  // Authentication and settings actions receive passwords as arguments.
+  logging: { serverFunctions: false },
   // Optional isolated output for local checks while the dev server is running.
   distDir: process.env.NEXT_BUILD_DIR || ".next",
   async headers() {

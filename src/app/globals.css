@@ -37,6 +37,16 @@ body::before {
 }
 
 body { isolation: isolate; }
+.contours {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: clamp(480px, 46vw, 760px);
+  color: #69c28147;
+  mask-image: linear-gradient(90deg, black, transparent 43% 57%, black);
+  pointer-events: none;
+  z-index: -1;
+}
 button:not(:disabled), a { cursor: pointer; }
 .planning-select select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 10px; padding: 10px 12px; background: #1c201e; color: #f1f4f1; font-size: 14px; }
 ::selection { background: rgb(255 255 255 / 0.2); }

@@ -4,7 +4,7 @@ Latest wallet deletion update: [Deleting funded wallets](delete-funded-wallets.m
 
 The home page, authentication screens and user dashboard now use Ente Wallet and wallet terminology. Existing database table names and IDs are retained. The home CTA is ?Create your wallet?.
 
-Administration now shows total registered, non-anonymous users and a searchable, paginated identity directory. Account details include name, username, email, verification, registration date, role, status and user ID. Financial records are not exposed. The dashboard has delete-account and password-reset actions with confirmation; administrator accounts are protected.
+Administration now shows total registered, non-anonymous users and a searchable, paginated identity directory. Account details include name, username, email, verification, registration date, role, status and user ID. The identity directory excludes financial records. The separate [admin activity view](admin-dashboard.md) adds per-user wallet and transaction counts and combined balances through an administrator-only migration. The dashboard has delete-account and password-reset actions with confirmation; administrator accounts are protected.
 
 ## Required rollout
 

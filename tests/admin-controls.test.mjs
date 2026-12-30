@@ -53,11 +53,13 @@ test("admin controls enforce aggregate privacy, audit integrity, last-admin prot
     const before = await db.query("select * from public.transactions");
     await db.exec("alter default privileges in schema public grant all on tables to anon, authenticated, service_role");
     await db.exec(read("supabase/migrations/20261209020000_admin_controls.sql"));
+    await db.exec(read("supabase/migrations/20261229000000_admin_wallet_activity.sql"));
     assert.deepEqual((await db.query("select * from pg_policies order by tablename, policyname")).rows, policies.rows);
     assert.deepEqual((await db.query("select * from public.transactions")).rows, before.rows);
     assert.deepEqual((await db.query("select status from public.account_roles")).rows, Array(3).fill({ status: "ACTIVE" }));
 
     await asUser(user);
+    await denied("select * from public.admin_wallet_activity()");
     assert.deepEqual((await db.query("select * from public.current_account_access()")).rows, [{ role: "USER", status: "ACTIVE" }]);
     for (const call of ["select public.admin_platform_overview()", "select * from public.admin_registration_growth()",
       "select * from public.admin_list_users()", "select * from public.admin_activity_history()",
@@ -66,6 +68,20 @@ test("admin controls enforce aggregate privacy, audit integrity, last-admin prot
     await denied("update public.account_roles set status = 'ACTIVE' where user_id = $1", [user]);
 
     await asUser(admin);
+    const walletRows = (await db.query("select * from public.admin_wallet_activity()")).rows;
+    assert.deepEqual(walletRows, [{ user_id: user, full_name: "Member", email: "member@example.invalid",
+      status: "ACTIVE", total_count: 1, wallet_count: 1, transaction_count: 1, balance: "123.45" }]);
+    assert.equal((await db.query("select * from public.admin_wallet_activity('peer')")).rows.length, 0);
+    await db.exec(`begin; reset role;
+      insert into public.banks(id,user_id,name) values
+        (gen_random_uuid(),'${user}','Empty'), (gen_random_uuid(),'${user}','Archived');
+      update public.banks set archived_at=now() where name='Archived';
+      insert into public.transactions(transaction_id,user_id,bank_id,activity,amount,transaction_type)
+        values (gen_random_uuid(),'${user}','${bank}','Expense',20.25,'Expense');
+      set role authenticated;`);
+    const changed = (await db.query("select wallet_count, transaction_count, balance from public.admin_wallet_activity()")).rows;
+    assert.deepEqual(changed, [{ wallet_count: 2, transaction_count: 2, balance: "103.20" }]);
+    await db.exec("rollback");
     const overview = (await db.query("select public.admin_platform_overview() as result")).rows[0].result;
     assert.deepEqual(overview, { total_registered_users: 3, active_users: 3, suspended_users: 0, total_banks: 1, total_transactions: 1 });
     assert.equal((await db.query("select * from public.transactions")).rows.length, 0);
@@ -107,6 +123,7 @@ test("admin controls enforce aggregate privacy, audit integrity, last-admin prot
     await asUser(admin);
     await denied("select public.admin_platform_overview()");
     await denied("select * from public.admin_list_users()");
+    await denied("select * from public.admin_wallet_activity()");
     await asUser(peer);
     history = (await db.query("select * from public.admin_activity_history()")).rows;
     assert.ok(history.some(row => row.target_user_id === admin && row.actor_source === "SQL"));
@@ -120,6 +137,7 @@ test("admin controls enforce aggregate privacy, audit integrity, last-admin prot
       reset role;`);
     assert.deepEqual((await db.query("select role, status from public.account_roles where user_id = 'ffffffff-0000-4000-8000-000000000006'")).rows, [{ role: "USER", status: "ACTIVE" }]);
     await asUser("", "anon");
+    await denied("select * from public.admin_wallet_activity()");
     await denied("select public.admin_platform_overview()");
     await denied("select * from public.admin_activity_log");
     await db.exec("reset role");

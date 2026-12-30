@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AdminEvent, AdminFilters, GrowthMonth, ManagedUser, Overview } from "./types";
+import type { AdminEvent, AdminFilters, GrowthMonth, ManagedUser, Overview, WalletActivity } from "./types";
 
 export const ADMIN_PAGE_SIZE = 20;
 function count(value: unknown): number {
@@ -24,11 +24,21 @@ function rows(value: unknown): Record<string, unknown>[] {
 export async function loadOverview(client: SupabaseClient): Promise<{ overview: Overview; growth: GrowthMonth[] }> {
   const [totals, months] = await Promise.all([client.rpc("admin_platform_overview"), client.rpc("admin_registration_growth")]);
   if (totals.error || months.error) throw Error("Administrative statistics unavailable");
-  const raw = object(totals.data);
-  // Explicit output allowlist: no arbitrary database object is sent to the UI.
-  const overview: Overview = { total_registered_users: count(raw.total_registered_users), active_users: count(raw.active_users),
-    suspended_users: count(raw.suspended_users), total_banks: count(raw.total_banks), total_transactions: count(raw.total_transactions) };
+  const overview = parseOverview(totals.data);
   return { overview, growth: rows(months.data).map(row => ({ month: text(row.month), registrations: count(row.registrations) })) };
+}
+
+export async function loadAdminTotals(client: SupabaseClient) {
+  const result = await client.rpc("admin_platform_overview");
+  if (result.error) throw Error("Account totals unavailable");
+  return parseOverview(result.data);
+}
+
+function parseOverview(data: unknown): Overview {
+  const raw = object(data);
+  // Explicit output allowlist: no arbitrary database object is sent to the UI.
+  return { total_registered_users: count(raw.total_registered_users), active_users: count(raw.active_users),
+    suspended_users: count(raw.suspended_users), total_banks: count(raw.total_banks), total_transactions: count(raw.total_transactions) };
 }
 export async function loadUsers(client: SupabaseClient, filters: AdminFilters): Promise<ManagedUser[]> {
   const args = { p_search: filters.search, p_status: filters.status || null,
@@ -53,4 +63,24 @@ export async function loadActivity(client: SupabaseClient, page: number): Promis
       target_user_id: text(row.target_user_id), action: row.action, previous_value: text(row.previous_value), new_value: text(row.new_value), reason: text(row.reason), created_at: text(row.created_at) };
   });
   return { events: events.slice(0, ADMIN_PAGE_SIZE), hasNext: events.length > ADMIN_PAGE_SIZE };
+}
+
+export async function loadWalletActivity(client: SupabaseClient, filters: AdminFilters): Promise<WalletActivity[] | null> {
+  const result = await client.rpc("admin_wallet_activity", {
+    p_search: filters.search, p_status: filters.status || null,
+    p_limit: ADMIN_PAGE_SIZE, p_offset: (filters.page - 1) * ADMIN_PAGE_SIZE,
+  });
+  if (result.error?.code === "PGRST202") return null;
+  if (result.error) throw Error("Wallet activity unavailable");
+  return rows(result.data).map(row => {
+    const balance = text(row.balance);
+    if (!/^-?\d+(\.\d{1,2})?$/.test(balance) || (row.status !== "ACTIVE" && row.status !== "SUSPENDED")) {
+      throw Error("Invalid wallet activity");
+    }
+    return {
+      user_id: text(row.user_id), full_name: optionalText(row.full_name), email: optionalText(row.email),
+      status: row.status, total_count: count(row.total_count), wallet_count: count(row.wallet_count),
+      transaction_count: count(row.transaction_count), balance,
+    };
+  });
 }

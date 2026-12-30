@@ -59,7 +59,7 @@ export default function LoginForm({ message = "" }: { message?: string }) {
   return (
     <>
       <h1 className="auth-title">Welcome back</h1>
-      <p className="auth-copy">Sign in to your private financial space.</p>
+      <p className="auth-copy">Sign in to view your wallets.</p>
 
       <form action={submit} noValidate className="mt-6 space-y-4">
         {formError && (

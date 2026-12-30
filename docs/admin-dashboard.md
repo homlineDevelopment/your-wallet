@@ -1,9 +1,17 @@
-# Current wallet dashboard
+# Pockwall administration
 
-The user-only administration screen and permanent account/wallet deletion flows
-supersede the earlier dashboard UI described below. Follow
-[Wallet and account management](wallet-account-management.md) for the additional
-migration, password reset email template, and current behavior.
+The current dashboard at `/admin/dashboard` requires an active administrator.
+The older setup notes below describe the original controls and audit functions.
+
+- **User info** shows account totals and a searchable directory. Open **View details** to review identity information, request a password reset or confirm deletion. Administrator accounts remain protected.
+- **User activity** shows regular users only. Each row contains a count of unarchived wallets, a count of their non-deleted transactions and the combined INR balance (income less expenses, including money reserved for savings). Wallet names, notes and individual transactions stay private. Select **Suspend** or **Reactivate**, enter a reason for the admin log and confirm the account. These controls use the existing admin status function.
+- **Settings** edits only the signed-in administrator’s own profile and password.
+
+## Wallet activity database change
+
+`supabase/migrations/20261229000000_admin_wallet_activity.sql` adds a new admin-only aggregate read. It expands what administrators can see compared with the original identity-only directory. Review that access change before rollout. The migration uses the existing administrator check and paginated account listing. It grants no direct access to wallet or transaction tables.
+
+Until the migration is installed, the activity screen reports missing setup. User info and settings work independently. To exercise the migration locally without touching Supabase, run `node --test tests/admin-controls.test.mjs tests/admin-data.test.mjs`. The database test uses an isolated in-memory PostgreSQL instance.
 
 # Ente Bank admin dashboard
 

@@ -70,7 +70,7 @@ export default function RegisterForm() {
   return (
     <>
       <h1 className="auth-title">Create your account</h1>
-      <p className="auth-copy">One account. Your own wallets. A clear record of every rupee.</p>
+      <p className="auth-copy">Start tracking your income and expenses.</p>
 
       <form action={submit} noValidate className="mt-6 space-y-3.5">
         {formError && (

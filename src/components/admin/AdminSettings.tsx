@@ -1,58 +1,91 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { AtSign, KeyRound, Mail, Pencil, ShieldCheck } from "lucide-react";
 import { changeAdminPassword, saveAdminProfile } from "@/app/admin/actions";
-import type { AdminActionResult, Settings } from "@/lib/admin/types";
+import type { Settings } from "@/lib/admin/types";
+import FinanceDialog from "@/components/finance/FinanceDialog";
 import TextField from "@/components/ui/TextField";
 import PasswordField from "@/components/ui/PasswordField";
-import SubmitButton from "@/components/ui/SubmitButton";
+import styles from "./Admin.module.css";
+
+type Editor = "profile" | "password";
 
 export default function AdminSettings({ settings }: { settings: Settings }) {
-  const [name, setName] = useState(settings.fullName);
-  const [username, setUsername] = useState(settings.username);
-  const [profileResult, setProfileResult] = useState<AdminActionResult | null>(null);
-  const [passwordResult, setPasswordResult] = useState<AdminActionResult | null>(null);
-  const [current, setCurrent] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [profilePending, startProfile] = useTransition();
-  const [passwordPending, startPassword] = useTransition();
-  function saveProfile() {
-    if (profilePending) return;
-    setProfileResult(null);
-    startProfile(async () => {
-      try { setProfileResult(await saveAdminProfile({ fullName: name, username })); }
-      catch (error) { unstable_rethrow(error); setProfileResult({ ok: false, message: "Unable to save your profile. Please try again." }); }
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const profile = editor === "profile";
+  const name = settings.fullName || settings.username || "Administrator";
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+
+  function open(next: Editor) {
+    setError("");
+    setNotice("");
+    setEditor(next);
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editor || pending) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const read = (key: string) => String(fields.get(key) ?? "");
+    setError("");
+    startTransition(async () => {
+      try {
+        const result = profile
+          ? await saveAdminProfile({ fullName: read("fullName").trim(), username: read("username") })
+          : await changeAdminPassword({ current: read("current"), password: read("password"), confirm: read("confirm") });
+        if (!result.ok) return setError(result.message);
+        setEditor(null);
+        setNotice(result.message);
+      } catch (err) {
+        unstable_rethrow(err);
+        setError("Unable to save your changes. Please try again.");
+      } finally {
+        if (!profile) form.reset();
+      }
     });
   }
-  function savePassword() {
-    if (passwordPending) return;
-    setPasswordResult(null);
-    startPassword(async () => {
-      try { setPasswordResult(await changeAdminPassword({ current, password, confirm })); }
-      catch (error) { unstable_rethrow(error); setPasswordResult({ ok: false, message: "Unable to change your password. Please try again." }); }
-      finally { setCurrent(""); setPassword(""); setConfirm(""); }
-    });
-  }
-  const result = (value: AdminActionResult | null) => value && <p role={value.ok ? "status" : "alert"} className={value.ok ? "notice-info" : "notice-error"}>{value.message}</p>;
-  return <div className="grid items-start gap-5 xl:grid-cols-2">
-    <section className="rounded-2xl border border-white/10 bg-zinc-900/30 p-5 sm:p-6"><h2 className="text-sm font-medium">Your profile</h2><p className="mt-2 text-xs leading-relaxed text-zinc-500">These details belong to your own account.</p>
-      <form action={saveProfile} className="mt-6 space-y-4">
-        <TextField id="admin-full-name" label="Full name" autoComplete="name" value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={120} disabled={profilePending} />
-        <TextField id="admin-username" label="Username" autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={30} pattern="[a-z0-9_]{3,30}" disabled={profilePending} hint="Lowercase letters, numbers and underscores. Also used to sign in." />
-        <div className="rounded-xl border border-white/8 bg-black/20 px-3.5 py-3"><p className="text-[10px] uppercase tracking-wider text-zinc-500">Verified email</p><p className="mt-2 break-all text-xs text-zinc-300">{settings.email}</p></div>
-        <p className="text-[10px] leading-relaxed text-zinc-600">Role: ADMIN. Email and role changes are managed privately by your project operator.</p>
-        {result(profileResult)}<SubmitButton loading={profilePending} loadingText="Saving…">Save profile</SubmitButton>
-      </form>
+
+  return <div className={styles.settings}>
+    {notice && <p role="status" className="notice-info">{notice}</p>}
+    <section aria-label="Administrator profile">
+      <div className={styles.profile}>
+        <span className={styles.initials} aria-hidden="true">{initials}</span>
+        <div><h2>{name}</h2><span><ShieldCheck size={15} />Administrator</span></div>
+        <button className="btn-secondary" type="button" onClick={() => open("profile")}><Pencil size={15} />Edit profile</button>
+      </div>
+      <dl className={styles.profileFields}>
+        <div><dt><AtSign size={17} />Username</dt><dd>{settings.username || "Not set"}</dd></div>
+        <div><dt><Mail size={17} />Email address</dt><dd>{settings.email || "Not set"}</dd></div>
+      </dl>
     </section>
-    <section className="rounded-2xl border border-white/10 bg-zinc-900/30 p-5 sm:p-6"><h2 className="text-sm font-medium">Password & security</h2><p className="mt-2 text-xs leading-relaxed text-zinc-500">Verify your current password to choose a new one.</p>
-      <form action={savePassword} className="mt-6 space-y-4">
-        <PasswordField id="admin-current-password" label="Current password" autoComplete="current-password" required maxLength={128} value={current} onChange={event => setCurrent(event.target.value)} disabled={passwordPending} />
-        <PasswordField id="admin-new-password" label="New password" autoComplete="new-password" required minLength={6} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={passwordPending} />
-        <PasswordField id="admin-confirm-password" label="Confirm new password" autoComplete="new-password" required minLength={6} maxLength={128} value={confirm} onChange={event => setConfirm(event.target.value)} disabled={passwordPending} />
-        {result(passwordResult)}<SubmitButton loading={passwordPending} loadingText="Verifying & updating…">Change password</SubmitButton>
-      </form>
+    <section className={styles.security}>
+      <span aria-hidden="true"><KeyRound size={21} /></span>
+      <div><h2>Password</h2><p>Use your current password to set a new one.</p></div>
+      <button type="button" className="btn-secondary" onClick={() => open("password")}>Change password</button>
     </section>
+    {editor && <FinanceDialog title={profile ? "Edit profile" : "Change password"} busy={pending} onClose={() => setEditor(null)}
+      description={profile ? "Update your name and username." : "Choose a new password with at least 6 characters."}>
+      <form className={styles.editor} onSubmit={save}>
+        {profile ? <>
+          <TextField id="admin-full-name" name="fullName" label="Full name" autoComplete="name" defaultValue={settings.fullName} required minLength={2} maxLength={120} disabled={pending} />
+          <TextField id="admin-username" name="username" label="Username" autoComplete="username" defaultValue={settings.username} required minLength={3} maxLength={30} pattern="[a-z0-9_]{3,30}" disabled={pending} hint="Use lowercase letters, numbers and underscores." />
+        </> : <>
+          <PasswordField id="admin-current-password" name="current" label="Current password" autoComplete="current-password" required maxLength={128} disabled={pending} />
+          <PasswordField id="admin-new-password" name="password" label="New password" autoComplete="new-password" required minLength={6} maxLength={128} disabled={pending} />
+          <PasswordField id="admin-confirm-password" name="confirm" label="Confirm new password" autoComplete="new-password" required minLength={6} maxLength={128} disabled={pending} />
+        </>}
+        {error && <p role="alert">{error}</p>}
+        <div className={styles.controls}>
+          <button type="button" className="btn-secondary" disabled={pending} onClick={() => setEditor(null)}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Saving…" : profile ? "Save changes" : "Change password"}</button>
+        </div>
+      </form>
+    </FinanceDialog>}
   </div>;
 }

@@ -7,9 +7,10 @@ const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta",
 
 export const metadata: Metadata = {
   title: "Pockwall",
+  other: { "page-type": "software", "site-kind": "software" },
   description: "Pockwall is a private, simple place to record your income and expenses. Your money, clearly organised. Not a bank.",
 };
-export const viewport: Viewport = { colorScheme: "dark", themeColor: "#09090b" };
+export const viewport: Viewport = { colorScheme: "dark", themeColor: "#1e2220" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return <html lang="en" data-type="software" className={`${display.variable} ${body.variable}`}><body className="antialiased">{children}</body></html>;

@@ -42,3 +42,22 @@ test("missing phone RPC falls back only for an unapplied migration, never for de
   await assert.rejects(exports.loadUsers({ rpc: async () => { deniedCalls++; return { error: { code: "42501" } }; } }, filters), /unavailable/);
   assert.equal(deniedCalls, 1);
 });
+
+test("activity is a separate summary and fails closed on denied or malformed reads", async () => {
+  const filters = { search: "member", status: "ACTIVE", role: "", page: 2 };
+  const row = { user_id: "id", full_name: "Member", email: null, status: "ACTIVE", total_count: "24",
+    wallet_count: "2", transaction_count: "7", balance: "9007199254740993.15", activity: "private" };
+  const result = await exports.loadWalletActivity({ rpc: async (name, args) => {
+    assert.equal(name, "admin_wallet_activity");
+    assert.equal(args.p_offset, 20);
+    assert.equal(args.p_status, "ACTIVE");
+    return { data: [row] };
+  } }, filters);
+  assert.equal(result[0].balance, row.balance);
+  assert.equal(result[0].wallet_count, 2);
+  assert.equal("activity" in result[0], false);
+  const load = response => exports.loadWalletActivity({ rpc: async () => response }, filters);
+  assert.equal(await load({ error: { code: "PGRST202" } }), null);
+  await assert.rejects(load({ error: { code: "42501" } }), /unavailable/);
+  await assert.rejects(load({ data: [{ ...row, balance: "1.234" }] }), /Invalid/);
+});

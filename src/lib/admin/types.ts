@@ -9,3 +9,10 @@ export type AdminEvent = { id: string; actor_user_id: string | null; actor_sourc
 export type AdminFilters = { search: string; status: "" | AccountStatus; role: "" | "USER" | "ADMIN"; page: number };
 export type Settings = { fullName: string; username: string; email: string };
 export type AdminActionResult = { ok: boolean; message: string };
+
+export type WalletActivity = Pick<ManagedUser, "user_id" | "full_name" | "email" | "status" | "total_count"> & {
+  wallet_count: number;
+  transaction_count: number;
+  balance: string;
+};
+export type AdminSection = Exclude<AdminTab, "overview">;
