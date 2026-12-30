@@ -72,7 +72,7 @@ header.home {
 }
 .features svg { flex-shrink: 0; color: var(--green); }
 .features small { display: block; margin-top: 4px; font-weight: 400; font-size: 14px; color: var(--muted); }
-.legal { padding-block: 22px; display: flex; justify-content: space-between; border-top: 1px solid var(--line); color: #a6b1a9; font-size: 12px; }
+.legal { padding-block: 22px; border-top: 1px solid var(--line); color: #a6b1a9; font-size: 12px; }
 @media (max-width: 1000px) {
   .home :global(.wrap) { width: 90%; }
   .features li { gap: 10px; font-size: 16px; }
@@ -92,8 +92,7 @@ header.home {
   .art { height: clamp(180px, 35svh, 510px); }
   .features { gap: 10px; }
   .features li { flex-direction: column; padding: 14px 0; gap: 6px; font-size: 14px; }
-  .legal { padding: 14px 0 max(16px,env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.5; text-align: center; justify-content: center; }
-  .legal span:first-child { display: none; }
+  .legal { padding: 14px 0 max(16px,env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.5; text-align: center; }
 }
 @media (max-width: 365px) {
   .home :global(.wrap) { width: calc(100% - 32px); }

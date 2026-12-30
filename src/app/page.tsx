@@ -20,10 +20,7 @@ export default function Home() {
       <section className={styles.hero} data-enter aria-labelledby="home-title">
         <div className="wrap">
           <FeatureExplorer />
-          <div className={styles.legal}>
-            <span>© {new Date().getFullYear()} Pockwall</span>
-            <span>Pockwall isn’t a bank and doesn’t hold or transfer money.</span>
-          </div>
+          <div className={styles.legal}>© {new Date().getFullYear()} Pockwall</div>
         </div>
       </section>
     </main>
