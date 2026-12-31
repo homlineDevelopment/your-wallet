@@ -111,3 +111,31 @@ test("small history links avoid prefetch/server navigation and preserve modified
   const server = findPageLink(History({ bankId: "wallet", snapshot: { ...snapshot, cachedTransactions: undefined }, disabled: false }));
   assert.equal(server.type,"next-link");
 });
+
+test("login preparation is bounded, ignores user data and tolerates unavailable services", async () => {
+  const requests = [];
+  const { HEAD } = load("src/app/login/prepare/route.ts", {}, {
+    URL, AbortSignal, process: { env: {
+      NEXT_PUBLIC_SUPABASE_URL: "https://auth.example", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "public",
+      KV_REST_API_URL: "https://redis.example", KV_REST_API_TOKEN: "private",
+    } },
+    fetch: async (url, options) => {
+      requests.push([url.href, options]);
+      throw Error("offline");
+    },
+  });
+  const request = site => new Request("https://site.example/login/prepare?ignored=value", {
+    method: "HEAD", headers: { "sec-fetch-site": site, cookie: "unused=true" },
+  });
+  await HEAD(request("cross-site"));
+  assert.equal(requests.length, 0);
+  const [response] = await Promise.all([HEAD(request("same-origin")), HEAD(request("same-origin"))]);
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(requests.map(([url]) => url), ["https://redis.example/ping", "https://auth.example/auth/v1/health"]);
+  for (const [, options] of requests) {
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.cookie, undefined);
+    assert.equal(options.body, undefined);
+  }
+});

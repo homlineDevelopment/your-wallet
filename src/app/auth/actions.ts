@@ -43,8 +43,14 @@ export async function login(input: { identifier: string; password: string }) {
   const identifier = phone ?? rawIdentifier;
   if (!identifier || identifier.length > 254 || typeof input?.password !== "string" || !input.password || input.password.length > 128)
     return { message: failure };
+  const started = Date.now();
   try {
-    if (!await allowAuth("login", identifier)) return { message: failure };
+    const allowed = await allowAuth("login", identifier);
+    const checked = Date.now();
+    if (!allowed) {
+      if (checked - started > 500) console.info("Slow sign-in check", { limitMs: checked - started });
+      return { message: failure };
+    }
     let email = identifier;
     let resolved = true;
     if (phone) {
@@ -63,7 +69,13 @@ export async function login(input: { identifier: string; password: string }) {
       email = result?.data.user?.email || "invalid-user@invalid.invalid";
     } else if (!validEmail(email)) return { message: failure };
     const supabase = await createClient();
+    const ready = Date.now();
     const { data, error } = await supabase.auth.signInWithPassword({ email, password: input.password });
+    const finished = Date.now();
+    // Only elapsed times. Never log identifiers, credentials, errors or session data.
+    if (finished - started > 500) console.info("Slow sign-in", {
+      limitMs: checked - started, preparationMs: ready - checked, passwordMs: finished - ready,
+    });
     if (!resolved || error || !data.user?.email_confirmed_at || data.user.is_anonymous) {
       if (data.session) await supabase.auth.signOut({ scope: "local" });
       return { message: failure };

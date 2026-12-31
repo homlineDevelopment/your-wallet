@@ -45,7 +45,9 @@ export const requireActiveAccount = cache(async () => {
  * values (or errors) until the current role/status has been authorized.
  */
 export async function loadUserPageData<T>(read: (session: Awaited<ReturnType<typeof requireSession>>) => Promise<T>) {
+  const started = Date.now();
   const session = await requireSession();
+  const verified = Date.now();
   const [account, result] = await Promise.all([
     requireActiveAccount().then(account => {
       if (account.role !== "USER") redirect("/admin/dashboard");
@@ -54,6 +56,10 @@ export async function loadUserPageData<T>(read: (session: Awaited<ReturnType<typ
     Promise.resolve().then(() => read(session)).then(
       data => ({ ok: true as const, data }), error => ({ ok: false as const, error })),
   ]);
+  const finished = Date.now();
+  if (finished - started > 500) console.info("Slow dashboard read", {
+    identityMs: verified - started, accessAndDataMs: finished - verified,
+  });
   if (!result.ok) throw result.error;
   return { ...account, data: result.data };
 }

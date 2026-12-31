@@ -1,8 +1,9 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { login } from "@/app/auth/actions";
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { AlertCircle, User } from "lucide-react";
 import TextField from "@/components/ui/TextField";
@@ -24,10 +25,30 @@ function validate({ identifier, password }: Values): Errors {
   return errors;
 }
 
+function SignInButton() {
+  const { pending } = useFormStatus();
+  return <SubmitButton loading={pending} loadingText="Signing in…">Sign In</SubmitButton>;
+}
+
 export default function LoginForm({ message = "" }: { message?: string }) {
   const [values, setValues] = useState<Values>({ identifier: "", password: "" });
   const [errors, setErrors] = useState<Errors>({});
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const submitting = useRef(false);
+  const prepared = useRef(false);
+
+  function prepareDashboard() {
+    if (prepared.current) return;
+    prepared.current = true;
+    // Start the loading shell and the wallet UI chunk while the user types.
+    // No credentials or wallet records are passed into the prefetch.
+    // Never enqueue preparation as a Server Action ahead of the password check.
+    void fetch("/login/prepare", {
+      method: "HEAD", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+    }).catch(() => {});
+    router.prefetch("/dashboard");
+    void import("@/components/banks/MyBanks").catch(() => {});
+  }
   const [formError, setFormError] = useState(message);
 
   const update = (key: keyof Values) => (e: ChangeEvent<HTMLInputElement>) => {
@@ -49,11 +70,11 @@ export default function LoginForm({ message = "" }: { message?: string }) {
       document.getElementById(first)?.focus();
       return;
     }
-    if (loading) return;
-    setLoading(true);
+    if (submitting.current) return;
+    submitting.current = true;
     try { const result = await login(submitted); setFormError(result.message); }
     catch (error) { unstable_rethrow(error); setFormError("Unable to sign in right now. Please try again."); }
-    finally { setLoading(false); setValues(v => ({ ...v, password: "" })); }
+    finally { submitting.current = false; setValues(v => ({ ...v, password: "" })); }
   }
 
   return (
@@ -61,7 +82,7 @@ export default function LoginForm({ message = "" }: { message?: string }) {
       <h1 className="auth-title">Welcome back</h1>
       <p className="auth-copy">Sign in to view your wallets.</p>
 
-      <form action={submit} noValidate className="mt-6 space-y-4">
+      <form action={submit} onFocus={prepareDashboard} noValidate className="mt-6 space-y-4">
         {formError && (
           <div role={formError === message && message.startsWith("Email verified") ? "status" : "alert"} className={formError === message && message.startsWith("Email verified") ? "notice-info" : "notice-error"}>
             <AlertCircle size={15} className="mt-0.5 shrink-0" /> {formError}
@@ -83,7 +104,7 @@ export default function LoginForm({ message = "" }: { message?: string }) {
             </Link>
           }
         />
-        <SubmitButton loading={loading} loadingText="Signing in…">Sign In</SubmitButton>
+        <SignInButton />
       </form>
 
       <p className="mt-5 border-t border-white/5 pt-4 text-center text-xs text-zinc-500">
