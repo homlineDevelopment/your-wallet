@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { preloadOnIntent } from "@/lib/preload";
+
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -14,6 +16,8 @@ const PlanningDialog = dynamic(() => import("./PlanningDialog"), {
   loading: () => <p role="status" className="notice-info">Opening planning form…</p>,
 });
 
+const dialogIntent = preloadOnIntent(() => import("./PlanningDialog"));
+
 export default function PlanningWorkspace({ module, data }: { module: "goals" | "payments"; data: PlanningData }) {
   const { hydrate } = usePlanning();
   useEffect(() => { hydrate({ status: "ready", data }); }, [hydrate, data]);
@@ -23,17 +27,20 @@ export default function PlanningWorkspace({ module, data }: { module: "goals" | 
   const [filter, setFilter] = useState("ALL");
   const [requestedPage, setPage] = useState(() => Math.floor(Math.max(0, data.occurrences.findIndex(p => p.id === params.get("occurrence"))) / 10) + 1);
   const today = indianToday();
-  const totals = paymentTotals(data.occurrences, today);
-  const occurrences = data.occurrences.filter(p => filter === "ALL" || occurrenceStatus(p, today) === filter);
+  const totals = useMemo(() => paymentTotals(data.occurrences, today), [data.occurrences, today]);
+  const occurrences = useMemo(() => filter === "ALL" ? data.occurrences
+    : data.occurrences.filter(p => occurrenceStatus(p, today) === filter), [data.occurrences, filter, today]);
   const pages = Math.max(1, Math.ceil(occurrences.length / 10)), page = Math.min(requestedPage, pages);
-  const bankName = (id: string) => data.balances.find(b => b.bank_id === id)?.name ?? "Archived wallet";
+  const names = useMemo(() => new Map(data.balances.map(b => [b.bank_id, b.name])), [data.balances]);
+  const schedules = useMemo(() => new Map(data.payments.map(p => [p.id, p])), [data.payments]);
+  const bankName = (id: string) => names.get(id) ?? "Archived wallet";
   function open(value: PlanningModal) { setMessage(""); setModal(value); }
   const goalModule = module === "goals";
   return <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div><p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-emerald-300">Wallet planning</p><h1 className="text-3xl font-semibold">{goalModule ? "Savings Goals" : "Payment Reminders"}</h1>
         <p className="mt-3 max-w-xl text-xs leading-relaxed text-zinc-400">{goalModule ? "Set a target and reserve money from your wallets." : "Track due dates and record payments when you make them."}</p></div>
-      <button type="button" className="btn-primary" disabled={!data.balances.length} onClick={() => open(goalModule ? { mode: "goal-edit" } : { mode: "payment-edit" })}><Plus size={15} />{goalModule ? "Create goal" : "Add reminder"}</button>
+      <button type="button" className="btn-primary" disabled={!data.balances.length} {...dialogIntent} onClick={() => open(goalModule ? { mode: "goal-edit" } : { mode: "payment-edit" })}><Plus size={15} />{goalModule ? "Create goal" : "Add reminder"}</button>
     </div>
     {message && <p role="status" className="notice-info mb-5"><Check size={15} />{message}</p>}
     {!data.balances.length && <p className="notice-info mb-5">Create an active wallet to add new plans. <Link href="/dashboard" className="underline">My Wallets</Link></p>}
@@ -49,8 +56,8 @@ export default function PlanningWorkspace({ module, data }: { module: "goals" | 
           <div role="progressbar" aria-label={`${g.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progress.percent)} className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, progress.percent)}%` }} /></div>
           <p data-ui="goal-deadline">Target date <span>{formatDate(g.target_date)}</span></p></>}
           <div data-ui="goal-actions" className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
-            {g.status !== "CANCELLED" && g.status !== "USED" && <>{data.savingsFeatures && g.saved_amount !== "0.00" && <button className="btn-primary" onClick={() => open({ mode: "goal-use", goal: g })}>Use savings</button>}<button className="btn-secondary min-h-10 px-3 text-xs" onClick={() => open({ mode: "allocation", goal: g, withdraw: false })}>Add savings</button><button disabled={g.saved_amount === "0.00"} className="btn-secondary min-h-10 px-3 text-xs" onClick={() => open({ mode: "allocation", goal: g, withdraw: true })}>Withdraw</button><button aria-label={`Edit ${g.name}`} className="btn-secondary min-h-10 px-3" onClick={() => open({ mode: "goal-edit", goal: g })}><Pencil size={14} /></button><button aria-label={`Cancel ${g.name}`} className="btn-secondary min-h-10 px-3 text-rose-300" onClick={() => open({ mode: "goal-cancel", goal: g })}><X size={14} /></button></>}
-            <button aria-label={`History for ${g.name}`} title="View savings history" className="btn-secondary min-h-10 px-3" onClick={() => open({ mode: "goal-history", goal: g })}><History size={16} /></button>
+            {g.status !== "CANCELLED" && g.status !== "USED" && <>{data.savingsFeatures && g.saved_amount !== "0.00" && <button className="btn-primary" {...dialogIntent} onClick={() => open({ mode: "goal-use", goal: g })}>Use savings</button>}<button className="btn-secondary min-h-10 px-3 text-xs" {...dialogIntent} onClick={() => open({ mode: "allocation", goal: g, withdraw: false })}>Add savings</button><button disabled={g.saved_amount === "0.00"} className="btn-secondary min-h-10 px-3 text-xs" {...dialogIntent} onClick={() => open({ mode: "allocation", goal: g, withdraw: true })}>Withdraw</button><button aria-label={`Edit ${g.name}`} className="btn-secondary min-h-10 px-3" {...dialogIntent} onClick={() => open({ mode: "goal-edit", goal: g })}><Pencil size={14} /></button><button aria-label={`Cancel ${g.name}`} className="btn-secondary min-h-10 px-3 text-rose-300" {...dialogIntent} onClick={() => open({ mode: "goal-cancel", goal: g })}><X size={14} /></button></>}
+            <button aria-label={`History for ${g.name}`} title="View savings history" className="btn-secondary min-h-10 px-3" {...dialogIntent} onClick={() => open({ mode: "goal-history", goal: g })}><History size={16} /></button>
           </div>
         </article>;
       })}</div>}
@@ -64,16 +71,16 @@ export default function PlanningWorkspace({ module, data }: { module: "goals" | 
           <p className="mt-2 text-[11px] text-zinc-500">Next scheduled: {p.next_date ? formatDate(p.next_date) : "Schedule ended"} · Reminder: {p.reminder_days ? `${p.reminder_days} day(s) before` : "On due date"}</p>
           {p.description && <p className="mt-3 whitespace-pre-wrap break-words text-xs text-zinc-400">{p.description}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            {p.status !== "CANCELLED" && <><button className="btn-secondary min-h-10 px-3 text-xs" onClick={() => open({ mode: "payment-edit", payment: p })}><Pencil size={13} />Edit</button><button className="btn-secondary min-h-10 px-3 text-xs" onClick={() => open({ mode: "payment-status", payment: p, status: p.status === "ACTIVE" ? "PAUSED" : "ACTIVE" })}>{p.status === "ACTIVE" ? <Pause size={13} /> : <Play size={13} />}{p.status === "ACTIVE" ? "Pause" : "Resume"}</button><button className="btn-secondary min-h-10 px-3 text-xs text-rose-300" onClick={() => open({ mode: "payment-status", payment: p, status: "CANCELLED" })}>Cancel</button></>}
-            <button className="btn-secondary min-h-10 px-3 text-xs" onClick={() => open({ mode: "payment-history", payment: p })}><History size={13} />History</button>
+            {p.status !== "CANCELLED" && <><button className="btn-secondary min-h-10 px-3 text-xs" {...dialogIntent} onClick={() => open({ mode: "payment-edit", payment: p })}><Pencil size={13} />Edit</button><button className="btn-secondary min-h-10 px-3 text-xs" {...dialogIntent} onClick={() => open({ mode: "payment-status", payment: p, status: p.status === "ACTIVE" ? "PAUSED" : "ACTIVE" })}>{p.status === "ACTIVE" ? <Pause size={13} /> : <Play size={13} />}{p.status === "ACTIVE" ? "Pause" : "Resume"}</button><button className="btn-secondary min-h-10 px-3 text-xs text-rose-300" {...dialogIntent} onClick={() => open({ mode: "payment-status", payment: p, status: "CANCELLED" })}>Cancel</button></>}
+            <button className="btn-secondary min-h-10 px-3 text-xs" {...dialogIntent} onClick={() => open({ mode: "payment-history", payment: p })}><History size={13} />History</button>
           </div>
         </article>)}</div>
         <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-semibold">Payment occurrences</h2><label className="text-xs text-zinc-400">Show <select value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }} className="ml-2 min-h-10 rounded-lg border border-white/10 bg-zinc-900 px-3">{['ALL','UPCOMING','DUE TODAY','OVERDUE','PAID','CANCELLED'].map(v => <option key={v}>{v}</option>)}</select></label></div>
         <div className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10">{!occurrences.length ? <p className="p-6 text-xs text-zinc-400">No payments in this view.</p> : occurrences.slice((page - 1) * 10, page * 10).map(o => {
-          const payment = data.payments.find(p => p.id === o.payment_id)!;
+          const payment = schedules.get(o.payment_id)!;
           const state = occurrenceStatus(o, today);
           return <article id={`occurrence-${o.id}`} key={o.id} className="flex scroll-mt-6 flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{payment.name}</h3><p className="mt-1 text-[11px] text-zinc-400">Due {formatDate(o.due_date)} · {bankName(o.bank_id)}</p><p className={`mt-2 text-[10px] font-semibold ${state === "OVERDUE" ? "text-rose-300" : state === "PAID" ? "text-emerald-300" : "text-zinc-400"}`}>{state}{o.paid_date ? ` · Paid ${formatDate(o.paid_date)}` : ""}</p></div>
-            <div className="flex flex-wrap items-center gap-3"><span className="font-mono text-sm">{formatMoney(o.paid_amount ?? o.amount)}</span>{o.status === "PENDING" && <button className="btn-secondary text-xs" onClick={() => open({ mode: "pay", occurrence: o, payment })}>Mark as Paid</button>}</div>
+            <div className="flex flex-wrap items-center gap-3"><span className="font-mono text-sm">{formatMoney(o.paid_amount ?? o.amount)}</span>{o.status === "PENDING" && <button className="btn-secondary text-xs" {...dialogIntent} onClick={() => open({ mode: "pay", occurrence: o, payment })}>Mark as Paid</button>}</div>
           </article>;
         })}</div><div className="mt-4 flex items-center justify-between text-xs text-zinc-500"><span>Page {page} of {pages}</span><div className="flex gap-2"><button className="btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn-secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button></div></div>
       </>}

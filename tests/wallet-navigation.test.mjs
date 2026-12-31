@@ -10,6 +10,7 @@ test("wallet tabs reuse loaded data, preserve pagination and support browser nav
   const exports = {};
   const jsx = (type, props) => ({ type, props });
   const dependencies = {
+    "@/lib/preload": { preloadOnIntent: () => ({}) },
     react: { useState: initial => [initial, () => {}], useTransition: () => [false, () => {}], useEffect: () => {} },
     "@/components/planning/PlanningProvider": { usePlanning: () => ({ refresh: async () => {} }) },
     "@/lib/finance/pagination": { selectSnapshotPage: snapshot => snapshot },

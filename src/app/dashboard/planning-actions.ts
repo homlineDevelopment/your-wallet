@@ -1,18 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { requireActiveAccount, requireSession } from "@/lib/auth/roles";
+import { loadUserPageData, requireSession } from "@/lib/auth/roles";
 import { planningFailure } from "@/lib/planning/data";
 import { validatePlanning } from "@/lib/planning/validation";
 import { validUuid } from "@/lib/finance/validation";
 import type { Expense, PlanningMutation } from "@/lib/planning/types";
 
-async function account() {
-  const context = await requireActiveAccount();
-  if (context.role !== "USER") redirect("/admin/dashboard");
-  return context;
-}
 export async function mutatePlanning(input: PlanningMutation) {
   const invalid = validatePlanning(input);
   if (invalid) return { ok: false, message: invalid };
@@ -61,9 +55,9 @@ export async function readNotifications(id?: string, all = false) {
 export async function findMatchingExpenses(bankId: string, amount: string, date: string): Promise<{ expenses: Expense[]; message?: string }> {
   const { validPlanningAmount, validPlanningDate } = await import("@/lib/planning/validation");
   if (!validUuid(bankId) || !validPlanningAmount(amount) || !validPlanningDate(date)) return { expenses: [], message: "Enter a valid amount and date first." };
-  const { supabase, user } = await account();
-  const r = await supabase.from("transactions").select("transaction_id, activity, amount::text, transaction_date")
-    .eq("user_id", user.id).eq("bank_id", bankId).eq("transaction_type", "Expense").eq("amount", amount).eq("transaction_date", date).is("deleted_at", null).order("created_at", { ascending: false }).limit(100);
+  const { supabase, user, data: r } = await loadUserPageData(async ({ supabase, user }) =>
+    supabase.from("transactions").select("transaction_id, activity, amount::text, transaction_date")
+      .eq("user_id", user.id).eq("bank_id", bankId).eq("transaction_type", "Expense").eq("amount", amount).eq("transaction_date", date).is("deleted_at", null).order("created_at", { ascending: false }).limit(100));
   if (r.error) return { expenses: [], message: "Matching expenses could not be loaded." };
   if (!r.data?.length) return { expenses: [] };
   const linked = await supabase.from("payment_occurrences").select("expense_transaction_id").eq("user_id", user.id)

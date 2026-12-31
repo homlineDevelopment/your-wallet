@@ -139,3 +139,34 @@ test("login preparation is bounded, ignores user data and tolerates unavailable 
     assert.equal(options.body, undefined);
   }
 });
+
+test("UI preparation runs once across touch, pointer and keyboard and retries after failure", async () => {
+  const { preloadOnIntent } = load("src/lib/preload.ts");
+  let attempts = 0;
+  const intent = preloadOnIntent(async () => { if (++attempts === 1) throw Error("offline"); });
+  intent.onPointerEnter();
+  intent.onPointerDown();
+  assert.equal(attempts, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  intent.onFocus();
+  intent.onPointerEnter();
+  assert.equal(attempts, 2);
+});
+
+test("notifications reuse only a complete first page from the overview", async () => {
+  const jsx = (type, props) => ({ type, props });
+  for (const [count, page, expected] of [[0, 1, 0], [19, 1, 0], [20, 1, 1], [19, 2, 1]]) {
+    let reads = 0;
+    const query = { select: () => query, eq: () => query, order: () => query,
+      range: async () => { reads++; return { data: [], count }; } };
+    const user = { id: "owner" };
+    const Page = load("src/app/dashboard/notifications/page.tsx", {
+      "react/jsx-runtime": { jsx, jsxs: jsx }, "next/link": {},
+      "@/components/banks/BankHeader": {}, "@/components/planning/NotificationList": {},
+      "@/lib/auth/roles": { loadUserPageData: async read => ({ user, data: await read({ user, supabase: { from: () => query } }) }) },
+      "@/lib/planning/data": { loadOverview: async () => ({ status: "ready", data: { notifications: Array(count).fill({ id: "notice" }) } }), parseNotice: v => v },
+    }).default;
+    await Page({ searchParams: Promise.resolve({ page: String(page) }) });
+    assert.equal(reads, expected);
+  }
+});

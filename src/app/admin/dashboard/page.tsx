@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/roles";
 import { allowAuth } from "@/lib/auth/rate-limit";
@@ -49,8 +50,12 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     </>;
   }
 
-  const panel = await content().catch(() => <section role="alert" className={styles.empty}>
+  const panel = content().catch(() => <section role="alert" className={styles.empty}>
     <h2>Couldn’t load this section</h2><p>Check your connection or try again shortly.</p><AdminRefresh label="Try again" />
   </section>);
-  return <AdminShell email={user.email ?? ""} section={section}>{panel}</AdminShell>;
+  return <AdminShell email={user.email ?? ""} section={section}>
+    <Suspense key={JSON.stringify([section, filters])} fallback={<div className={styles.empty} role="status">Loading {section === "users" ? "users" : section}…</div>}>
+      {panel}
+    </Suspense>
+  </AdminShell>;
 }

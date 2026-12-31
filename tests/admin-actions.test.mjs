@@ -13,14 +13,14 @@ function load(path, dependencies) {
   return exports;
 }
 const validation = load("src/lib/auth/validation.ts", {});
-function fixture({ denied = false, limited = false, rpcError = false, authError = false, changedIdentity = false, access = { role: "ADMIN", status: "ACTIVE" } } = {}) {
+function fixture({ missingProfile = false, denied = false, limited = false, rpcError = false, authError = false, changedIdentity = false, access = { role: "ADMIN", status: "ACTIVE" } } = {}) {
   const calls = [];
   const user = { id: actor, email: "operator@example.invalid", email_confirmed_at: "verified" };
   const query = { update: values => { calls.push(["update", values]); return query; }, eq: (column, value) => { calls.push(["eq", column, value]); return query; }, select: () => query,
-    maybeSingle: async () => ({ data: { user_id: actor }, error: null }) };
+    maybeSingle: async () => ({ data: missingProfile ? null : { user_id: actor }, error: null }) };
   const supabase = { rpc: async (name, args) => { calls.push(["rpc", name, args]); return { error: rpcError ? {} : null }; },
     from: name => { calls.push(["table", name]); return query; }, auth: {
-      getUser: async () => ({ data: { user }, error: null }),
+      getUser: async () => { calls.push(["identity"]); return { data: { user }, error: null }; },
       signInWithPassword: async () => { calls.push(["reauth"]); return { error: authError ? {} : null, data: { user: { id: changedIdentity ? member : actor } } }; },
       updateUser: async () => { calls.push(["password-update"]); return { error: null }; },
     } };
@@ -30,7 +30,7 @@ function fixture({ denied = false, limited = false, rpcError = false, authError 
     "@/lib/auth/rate-limit": { allowAuth: async name => { calls.push(["limit", name]); return !limited; } },
     "@/lib/auth/validation": validation,
     "@/lib/finance/validation": { validUuid: value => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value) },
-    "@/lib/auth/profile": { ensureProfile: async () => true },
+    "@/lib/auth/profile": { ensureProfile: async () => { calls.push(["recover"]); missingProfile = false; return true; } },
   });
   return { actions, calls };
 }
@@ -83,4 +83,14 @@ test("password changes require reauthentication and a fresh active ADMIN check",
   const f = fixture();
   assert.equal((await f.actions.changeAdminPassword(input)).ok, true);
   assert.ok(f.calls.findIndex(call => call[0] === "reauth") < f.calls.findIndex(call => call[0] === "password-update"));
+});
+
+test("admin profile uses one update and only recovers a missing profile", async () => {
+  for (const missingProfile of [false, true]) {
+    const f = fixture({ missingProfile });
+    const result = await f.actions.saveAdminProfile({ fullName: "Operator", username: "operator" });
+    assert.equal(result.ok, true);
+    const reads = f.calls.map(([name]) => name).filter(name => ["identity", "recover", "update"].includes(name));
+    assert.deepEqual(reads, missingProfile ? ["update", "identity", "recover", "update"] : ["update"]);
+  }
 });

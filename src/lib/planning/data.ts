@@ -32,8 +32,16 @@ export function planningFailure(error: { code?: string } | null): LoadResult<nev
     ? { status: "setup", message: "Savings and payment reminders are not available yet. Please ask the site owner to finish setting them up." }
     : { status: "error", message: "Your planning records could not be loaded. Please retry. Existing wallet records are unaffected." };
 }
-export async function loadPlanning(client: SupabaseClient): Promise<LoadResult<PlanningData>> {
-  try { const r = await client.rpc("planning_data"); if (r.error) return planningFailure(r.error); return { status: "ready", data: parsePlanning(r.data) }; }
+export async function loadPlanning(client: SupabaseClient, section?: "goals" | "payments"): Promise<LoadResult<PlanningData>> {
+  try {
+    const r = await client.rpc("planning_data");
+    if (r.error) return planningFailure(r.error);
+    // Skip parsing and converting unrelated history before sending the selected module.
+    const raw = record(r.data);
+    const selected = section === "goals" ? { ...raw, payments: [], occurrences: [] }
+      : section === "payments" ? { ...raw, goals: [], allocations: [] } : raw;
+    return { status: "ready", data: parsePlanning(selected) };
+  }
   catch { return planningFailure(null); }
 }
 export async function loadOverview(client: SupabaseClient): Promise<LoadResult<Overview>> {

@@ -5,13 +5,7 @@ import { loadPlanning } from "@/lib/planning/data";
 import PlanningWorkspace from "./PlanningWorkspace";
 
 export default async function PlanningPage({ module }: { module: "goals" | "payments" }) {
-  const { user, data: result } = await loadUserPageData(({ supabase }) => loadPlanning(supabase));
-  // The RPC serves both modules. Send only records this screen and its dialogs use.
-  if (result.status === "ready") {
-    result.data = module === "goals"
-      ? { ...result.data, payments: [], occurrences: [] }
-      : { ...result.data, goals: [], allocations: [] };
-  }
+  const { user, data: result } = await loadUserPageData(({ supabase }) => loadPlanning(supabase, module));
   return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main id="dashboard-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
     {result.status === "ready" ? <PlanningWorkspace module={module} data={result.data} /> : <section role="alert" className="rounded-2xl border border-white/10 p-6 sm:p-8">
       <h1 className="text-2xl font-semibold">{module === "goals" ? "Savings Goals" : "Payment Reminders"}</h1>

@@ -27,14 +27,19 @@ export async function saveAdminProfile(input: { fullName: string; username: stri
   if (!input || !validProfile(input.fullName, input.username)) return { ok: false, message: "Enter a name (2–120 characters) and a lowercase username (3–30 letters, numbers or underscores)." };
   if (!await allowAuth("admin-write", user.id)) return { ok: false, message: "Too many changes. Try again shortly." };
   try {
-    // Profile recovery needs the full current Auth record; ordinary navigation
-    // only needs the signed identity returned by requireAdmin().
-    const identity = await supabase.auth.getUser();
-    if (identity.error || !identity.data.user || identity.data.user.id !== user.id)
-      return { ok: false, message: "Please sign in again before updating your profile." };
-    if (!await ensureProfile(supabase, identity.data.user, { full_name: input.fullName.trim(), username: input.username })) return { ok: false, message: "Your profile could not be created. Try another username or retry later." };
-    const result = await supabase.from("profiles").update({ full_name: input.fullName.trim(), username: input.username })
+    const details = { full_name: input.fullName.trim(), username: input.username };
+    const update = () => supabase.from("profiles").update(details)
       .eq("user_id", user.id).select("user_id").maybeSingle();
+    // The guarded update also tells us whether profile recovery is needed.
+    let result = await update();
+    if (!result.error && !result.data) {
+      const identity = await supabase.auth.getUser();
+      if (identity.error || !identity.data.user || identity.data.user.id !== user.id)
+        return { ok: false, message: "Please sign in again before updating your profile." };
+      if (!await ensureProfile(supabase, identity.data.user, details))
+        return { ok: false, message: "Your profile could not be created. Try another username or retry later." };
+      result = await update();
+    }
     if (result.error || !result.data) return { ok: false, message: "Profile could not be saved. The username may already be taken, or your profile needs completing." };
   } catch { return { ok: false, message: "Unable to reach your profile. Please try again." }; }
   revalidatePath("/admin/dashboard");

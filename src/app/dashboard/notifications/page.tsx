@@ -12,6 +12,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     const overview = await loadOverview(supabase);
     let notices = null;
     if (overview.status === "ready") {
+      // planning_overview returns the first 20 in the same stable order.
+      // A shorter list proves this is the entire first page.
+      const rows = overview.data.notifications;
+      if (page === 1 && rows.length < 20) return { overview, notices: { rows, count: rows.length } };
       const r = await supabase.from("notifications").select("id, kind, title, body, goal_id, occurrence_id, read_at, created_at", { count: "exact" })
         .eq("user_id", user.id).order("created_at", { ascending: false }).order("id").range((page - 1) * 30, page * 30 - 1);
       if (!r.error && r.data) { try { notices = { rows: r.data.map(parseNotice), count: r.count ?? 0 }; } catch { /* No partial notifications. */ } }
