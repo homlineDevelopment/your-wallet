@@ -35,7 +35,9 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
   const { overview, balancesDirty, refresh: refreshPlanning } = usePlanning();
   const [hidden, setHidden] = useState(false);
   useEffect(() => { void refreshPlanning(); }, [refreshPlanning]);
-  const summary = !balancesDirty && overview?.status === "ready" ? walletTotals(banks, overview.data.balances) : null;
+  // A successful empty directory has no funds or reservations to aggregate.
+  const empty = !loadError && banks.length === 0;
+  const summary = empty ? walletTotals(banks, []) : !balancesDirty && overview?.status === "ready" ? walletTotals(banks, overview.data.balances) : null;
   const amount = (value?: string) => hidden ? "••••••" : value === undefined ? "—" : formatMoney(value);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<BankRecord | null>(null);
@@ -53,7 +55,7 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
         {(banks.length > 0 || loadError) && <button type="button" {...createIntent} onClick={() => { setNotice(null); setCreating(true); }} className="btn-primary"><Plus size={18} />Create wallet</button>}
       </div>
       {notice && <p role="status" className={`${notice.warning ? "notice-error" : "notice-info"} mb-5`}>{notice.warning ? <CircleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}{notice.message}</p>}
-      {!loadError && banks.length > 0 && <section data-ui="portfolio" data-wide={!hidden && summary && Math.max(summary.total.length, summary.available.length, summary.reserved.length) > 10 || undefined} aria-label="Combined wallet balances">
+      {!loadError && <section data-ui="portfolio" data-wide={!hidden && summary && Math.max(summary.total.length, summary.available.length, summary.reserved.length) > 10 || undefined} aria-label="Combined wallet balances">
         <div data-ui="portfolio-title">Total balance
           <button type="button" onClick={() => setHidden(v => !v)} aria-label={hidden ? "Show balances" : "Hide balances"}>
             {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -70,7 +72,14 @@ export default function MyBanks({ banks, fullName, username, ownerAge, loadError
         <section data-ui="wallet-section" aria-labelledby="wallets-title">
           <div data-ui="section-heading"><h2 id="wallets-title">My wallets</h2>{!loadError && <span>{banks.length}</span>}</div>
           {loadError ? <div role="alert" data-ui="empty-wallets"><CircleAlert size={28} /><h3>Wallets could not be loaded</h3><p>Check your connection and try again.</p><button type="button" disabled={refreshing} onClick={refresh} className="btn-secondary">{refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}Try again</button></div>
-            : banks.length === 0 ? <div data-ui="empty-wallets"><span data-ui="empty-wallet-icon"><Wallet size={28} strokeWidth={1.5} /></span><h3>Create your first wallet</h3><p>Give your wallet a name, like Personal or Family.</p><button type="button" {...createIntent} onClick={() => { setNotice(null); setCreating(true); }} className="btn-primary"><Plus size={18} />Create wallet</button></div>
+            : empty ? <div data-ui="first-wallet">
+              <span data-ui="empty-wallet-icon"><Wallet size={26} strokeWidth={1.5} /></span>
+              <div>
+                <h3>Create your first wallet</h3>
+                <p>Start with a name like Personal or Family.</p>
+                <button type="button" {...createIntent} onClick={() => { setNotice(null); setCreating(true); }} className="btn-primary"><Plus size={18} />Create wallet</button>
+              </div>
+            </div>
             : <div data-ui="wallet-grid">{banks.map(bank => <article key={bank.id} data-ui="wallet-card">
               <Link href={`/dashboard?bank=${bank.id}`} data-ui="wallet-link" {...walletIntent}>
                 <span data-ui="wallet-icon"><Wallet size={24} strokeWidth={1.5} /></span>

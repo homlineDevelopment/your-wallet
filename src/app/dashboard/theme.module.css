@@ -266,3 +266,14 @@
   .dashboard [data-ui="portfolio"][data-wide] dl div { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: space-between; max-width: none; padding: 0; border: 0; }
   .dashboard [data-ui="portfolio"][data-wide] dd { font-size: 15px; }
 }
+.dashboard [data-ui="first-wallet"] {
+  display: flex; align-items: flex-start; gap: 20px; padding: 24px;
+  border: 1px solid var(--line); background: var(--p-surface); border-radius: 16px;
+}
+.dashboard [data-ui="first-wallet"] [data-ui="empty-wallet-icon"] { flex: none; width: 48px; height: 48px; }
+.dashboard [data-ui="first-wallet"] p { margin: 4px 0 20px; color: var(--p-muted); font-size: 15px; }
+@media (max-width: 639px) {
+  .dashboard [data-ui="first-wallet"] { display: block; padding: 18px; }
+  .dashboard [data-ui="first-wallet"] [data-ui="empty-wallet-icon"] { display: none; }
+  .dashboard [data-ui="first-wallet"] button { width: 100%; }
+}
