@@ -13,11 +13,7 @@ export function createOverviewRefresh<T>(load: () => Promise<T>, publish: (value
     publish(next);
   }
   function refresh(force = false): Promise<void> {
-    if (force) {
-      generation++;
-      loadedAt = null;
-      if (pending) refreshAfterPending = true;
-    }
+    if (force) invalidate();
     if (pending) return pending;
     if (loadedAt !== null && now() - loadedAt < ttl) return Promise.resolve();
     const started = generation;
@@ -36,5 +32,11 @@ export function createOverviewRefresh<T>(load: () => Promise<T>, publish: (value
     })();
     return pending;
   }
-  return { hydrate, refresh, value: () => value };
+  function invalidate() {
+    value = undefined;
+    generation++;
+    loadedAt = null;
+    if (pending) refreshAfterPending = true;
+  }
+  return { hydrate, refresh, invalidate, value: () => value };
 }

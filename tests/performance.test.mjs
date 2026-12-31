@@ -170,3 +170,15 @@ test("notifications reuse only a complete first page from the overview", async (
     assert.equal(reads, expected);
   }
 });
+
+test("returning to the directory after a transaction bypasses the old balance without an immediate read", async () => {
+  let calls = 0;
+  const c = createOverviewRefresh(async () => ++calls, () => {});
+  await c.refresh();
+  c.invalidate();
+  assert.equal(c.value(), undefined);
+  assert.equal(calls, 1);
+  await Promise.all([c.refresh(), c.refresh()]);
+  assert.equal(calls, 2);
+  assert.equal(c.value(), 2);
+});

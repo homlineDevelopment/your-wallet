@@ -7,11 +7,19 @@ import { fetchPlanningOverview } from "@/lib/planning/client";
 import type { LoadResult, Overview } from "@/lib/planning/types";
 
 type State = LoadResult<Overview> | null;
-const PlanningContext = createContext<{ overview: State; hydrate: (v: LoadResult<Overview>) => void; refresh: (force?: boolean) => Promise<void>; markRead: (id?: string, all?: boolean) => Promise<boolean> } | null>(null);
+const PlanningContext = createContext<{ overview: State; balancesDirty: boolean; invalidate: () => void; hydrate: (v: LoadResult<Overview>) => void; refresh: (force?: boolean) => Promise<void>; markRead: (id?: string, all?: boolean) => Promise<boolean> } | null>(null);
 export default function PlanningProvider({ children }: { children: ReactNode }) {
   const [overview, setOverview] = useState<State>(null);
-  const [controller] = useState(() => createOverviewRefresh(fetchPlanningOverview, setOverview, Date.now, 30000, v => v.status !== "error"));
+  const [balancesDirty, setBalancesDirty] = useState(false);
+  const [controller] = useState(() => createOverviewRefresh(fetchPlanningOverview, next => {
+    setOverview(next);
+    setBalancesDirty(false);
+  }, Date.now, 30000, v => v.status !== "error"));
   const { hydrate, refresh } = controller;
+  function invalidate() {
+    controller.invalidate();
+    setBalancesDirty(true);
+  }
   useEffect(() => {
     // Pages with a server-loaded planning snapshot hydrate this provider first.
     // Ordinary wallet pages reconcile in the background without blocking login.
@@ -34,7 +42,7 @@ export default function PlanningProvider({ children }: { children: ReactNode }) 
     catch { /* Show a retryable error in the notification view. */ }
     return false;
   }, [controller, hydrate]);
-  return <PlanningContext.Provider value={{ overview, hydrate, refresh, markRead }}>{children}</PlanningContext.Provider>;
+  return <PlanningContext.Provider value={{ overview, balancesDirty, invalidate, hydrate, refresh, markRead }}>{children}</PlanningContext.Provider>;
 }
 export function usePlanning() {
   const context = useContext(PlanningContext);

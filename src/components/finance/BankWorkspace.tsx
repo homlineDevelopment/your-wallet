@@ -29,7 +29,7 @@ export default function BankWorkspace({ bank, username, snapshot: serverSnapshot
   bank: BankRecord; username: string; snapshot: BankSnapshot | null; today: string;
 }) {
   const router = useRouter();
-  const { overview, refresh: refreshPlanning } = usePlanning();
+  const { overview, invalidate, refresh: refreshPlanning } = usePlanning();
   const bankKnown = overview?.status !== "ready" || overview.data.balances.some(b => b.bank_id === bank.id);
   useEffect(() => { void refreshPlanning(!bankKnown); }, [bank.id, bankKnown, refreshPlanning]);
   const searchParams = useSearchParams();
@@ -39,7 +39,7 @@ export default function BankWorkspace({ bank, username, snapshot: serverSnapshot
   const [notice, setNotice] = useState("");
   const [refreshing, startRefresh] = useTransition();
   // Mutations already refresh this page through revalidatePath in the action.
-  function refreshed(message: string) { setModal(null); setNotice(message); }
+  function refreshed(message: string) { invalidate(); setModal(null); setNotice(message); }
   function refreshWallet() { startRefresh(() => router.refresh()); void refreshPlanning(true); }
   function open(value: Modal) { setNotice(""); setModal(value); }
   const tabHref = (value: string) => {

@@ -242,3 +242,18 @@ test("large-wallet reads use the API's 1000-row capacity without assuming smalle
   assert.equal(snapshot.count,1000); assert.equal(snapshot.report.totalIncome,"1000.00");
   assert.equal(f.calls.length,1); assert.equal(snapshot.cachedTransactions,undefined);
 });
+
+test("directory totals preserve paise, negative balances and reject incomplete snapshots", () => {
+  const { walletTotals } = load("src/lib/finance/wallet-totals.ts", { "./money": money });
+  const wallets = [{ id: "a" }, { id: "b" }];
+  const a = { bank_id: "a", total: "9007199254740993.15", reserved: "1.03" };
+  const b = { bank_id: "b", total: "-3.04", reserved: "0.00" };
+  const summary = walletTotals(wallets, [b, a]);
+  assert.equal(summary.total, "9007199254740990.11");
+  assert.equal(summary.available, "9007199254740989.08");
+  assert.equal(summary.reserved, "1.03");
+  assert.equal(summary.byId.get("b"), b);
+  assert.equal(walletTotals(wallets, [a]), null);
+  assert.equal(walletTotals(wallets, [a, a]), null);
+  assert.equal(walletTotals(wallets, [a, { ...b, bank_id: "c" }]), null);
+});
