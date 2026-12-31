@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildReport, transactionOrder } from "./report";
+import { reportFromChronologicalRows, transactionOrder } from "./report";
 import { toPaise } from "./money";
 import type { AgeReference, BankSnapshot, TransactionRecord } from "./types";
 
@@ -11,6 +11,10 @@ export const PAGE_SIZE = 10;
  * Never return partial totals when any batch fails. No privileged client or cached user data.
  */
 export async function loadBankSnapshot(supabase: SupabaseClient, userId: string, bankId: string, requestedPage: number, today: string, reference: AgeReference): Promise<BankSnapshot> {
+  return snapshotFromRows(await loadWalletRows(supabase, userId, bankId), requestedPage, today, reference);
+}
+
+export async function loadWalletRows(supabase: SupabaseClient, userId: string, bankId: string): Promise<TransactionRecord[]> {
   const rows: TransactionRecord[] = [];
   let cursor: string | null = null;
   for (;;) {
@@ -34,10 +38,16 @@ export async function loadBankSnapshot(supabase: SupabaseClient, userId: string,
     if (cursor && next <= cursor) throw new Error("Unable to advance financial history.");
     cursor = next;
   }
-  const sorted = rows.toSorted((a, b) => transactionOrder(b, a));
+  return rows;
+}
+
+export function snapshotFromRows(rows: TransactionRecord[], requestedPage: number, today: string, reference: AgeReference): BankSnapshot {
+  const sorted = rows.toSorted(transactionOrder);
+  const report = reportFromChronologicalRows(sorted, today, reference);
+  sorted.reverse();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.trunc(requestedPage) || 1), pages);
-  return { report: buildReport(rows, today, reference), transactions: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: rows.length, page, pages, pageSize: PAGE_SIZE,
+  return { report, transactions: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: rows.length, page, pages, pageSize: PAGE_SIZE,
     // Small wallets already fit in one validated read. Reuse that snapshot for
     // browser pagination; cap it to avoid increasing large-wallet payload sizes.
     ...(rows.length <= 100 ? { cachedTransactions: sorted } : {}) };

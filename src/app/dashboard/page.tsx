@@ -6,7 +6,7 @@ import { ensureProfile } from "@/lib/auth/profile";
 import { indianToday } from "@/lib/finance/money";
 import { ageAt, estimatedBirthDate } from "@/lib/finance/report";
 import { validUuid } from "@/lib/finance/validation";
-import { loadBankSnapshot } from "@/lib/finance/data";
+import { loadWalletRows, snapshotFromRows } from "@/lib/finance/data";
 import MyBanks from "@/components/banks/MyBanks";
 import BankHeader from "@/components/banks/BankHeader";
 import BankWorkspace from "@/components/finance/BankWorkspace";
@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "My Wallets — Pockwall" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bank?: string; page?: string; tab?: string }> }) {
   const params = await searchParams;
-  // Both reads use the verified owner and RLS; neither depends on the other.
-  const { supabase, user, data: [profile, selection] } = await loadUserPageData(async ({ supabase, user }) => Promise.all([
+  // Fetch history alongside metadata under owner RLS. Only render it for an active wallet.
+  const { supabase, user, data: [profile, selection, history] } = await loadUserPageData(async ({ supabase, user }) => Promise.all([
     supabase.from("profiles")
       .select("full_name, username, age_at_reference, age_reference_date").eq("user_id", user.id).maybeSingle(),
     (async () => {
@@ -29,6 +29,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         .eq("user_id", user.id).is("archived_at", null).order("created_at", { ascending: false }).order("id");
       return { bank: null, banks };
     })(),
+    params.bank && validUuid(params.bank)
+      ? loadWalletRows(supabase, user.id, params.bank).catch(() => null)
+      : null,
   ] as const));
   if (profile.error) throw new Error("Unable to load your profile. Please retry.");
   if (!profile.data) {
@@ -47,7 +50,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     if (!bank || bank.error || !bank.data) return <div className="min-h-dvh"><BankHeader username={user.email ?? ""} /><main id="dashboard-content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-12 sm:px-6"><h1 className="text-xl font-semibold">Wallet unavailable</h1><p className="mt-3 text-sm text-zinc-400">This wallet could not be opened. Return to your wallets and try again.</p><Link href="/dashboard" className="btn-secondary mt-6">My Wallets</Link></main></div>;
     const requestedPage = typeof params.page === "string" && /^\d{1,8}$/.test(params.page) ? Number(params.page) : 1;
     let snapshot = null;
-    try { snapshot = await loadBankSnapshot(supabase, user.id, bank.data.id, requestedPage, today, ageReference); }
+    try { if (history) snapshot = snapshotFromRows(history, requestedPage, today, ageReference); }
     catch { /* The UI displays an error instead of misleading partial/zero totals. */ }
     return <BankWorkspace key={bank.data.id} bank={bank.data} username={user.email ?? ""} snapshot={snapshot} today={today} />;
   }

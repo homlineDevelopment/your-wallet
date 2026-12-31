@@ -15,8 +15,9 @@ const RenameWalletDialog = dynamic(() => import("./RenameWalletDialog"), { loadi
 export type BankRecord = { id: string; name: string; created_at: string };
 type Props = { banks: BankRecord[]; fullName: string; username: string; ownerAge: number | null; loadError: boolean };
 
+const createdFormat = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 function createdDate(value: string) {
-  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+  return createdFormat.format(new Date(value));
 }
 
 export default function MyBanks({ banks, fullName, username, ownerAge, loadError }: Props) {

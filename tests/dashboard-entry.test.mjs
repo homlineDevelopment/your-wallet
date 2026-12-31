@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-function fixture({ role = "USER", blocked, profile = true, profileError = false, recoverable = true, identityError = false } = {}) {
+function fixture({ wallet, role = "USER", blocked, profile = true, profileError = false, recoverable = true, identityError = false } = {}) {
   const calls = [];
   const user = { id: "owner", email: "owner@example.com" };
   const supabase = {
@@ -17,7 +17,7 @@ function fixture({ role = "USER", blocked, profile = true, profileError = false,
       const result = table === "profiles" ? { data: profile ? { full_name: "Owner", username: "owner", age_at_reference: null, age_reference_date: null } : null, error: profileError ? {} : null } : { data: [], error: null };
       const query = {
         select: () => query, eq: () => query, is: () => query, order: () => query,
-        maybeSingle: async () => result,
+        maybeSingle: async () => table === "banks" && wallet ? wallet() : result,
         then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
       };
       return query;
@@ -41,7 +41,16 @@ function fixture({ role = "USER", blocked, profile = true, profileError = false,
     } },
     "@/lib/finance/money": { indianToday: () => "2026-12-15" },
     "@/lib/finance/report": { estimatedBirthDate: () => null },
-    "@/lib/finance/validation": {}, "@/lib/finance/data": {},
+    "@/lib/finance/validation": { validUuid: id => id === "wallet" },
+    "@/lib/finance/data": {
+      loadWalletRows: async (client, owner, id) => {
+        assert.equal(client, supabase);
+        assert.equal(owner, user.id);
+        calls.push("history:" + id);
+        return [];
+      },
+      snapshotFromRows: () => { calls.push("snapshot"); return { count: 0 }; },
+    },
     "next/link": { default: "link" },
     "@/components/banks/MyBanks": { default: "wallets" },
     "@/components/banks/BankHeader": { default: "header" },
@@ -54,7 +63,7 @@ function fixture({ role = "USER", blocked, profile = true, profileError = false,
     if (!(name in dependencies)) throw Error(name);
     return dependencies[name];
   } });
-  return { calls, enter: () => exports.default({ searchParams: Promise.resolve({}) }) };
+  return { calls, enter: (params = {}) => exports.default({ searchParams: Promise.resolve(params) }) };
 }
 
 test("existing accounts enter wallets without another Auth lookup or profile write", async () => {
@@ -92,4 +101,18 @@ test("profile read and identity failures never create profiles or expose wallet 
   const failedIdentity = fixture({ profile: false, identityError: true });
   await assert.rejects(failedIdentity.enter(), e => e.redirect === "/login");
   assert.equal(failedIdentity.calls.includes("recover-profile"), false);
+});
+
+test("wallet history starts before metadata resolves and stays hidden for unavailable wallets", async () => {
+  for (const available of [true, false]) {
+    const pending = Promise.withResolvers();
+    const f = fixture({ wallet: () => pending.promise });
+    const page = f.enter({ bank: "wallet" });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(f.calls, ["guard", "profiles", "banks", "history:wallet"]);
+    pending.resolve({ data: available ? { id: "wallet" } : null, error: null });
+    const view = await page;
+    assert.equal(view.type === "workspace", available);
+    assert.equal(f.calls.includes("snapshot"), available);
+  }
 });

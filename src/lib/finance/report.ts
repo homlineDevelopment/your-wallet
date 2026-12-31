@@ -17,19 +17,24 @@ export function transactionOrder(a: TransactionRecord, b: TransactionRecord): nu
   return a.transaction_date.localeCompare(b.transaction_date) || a.created_at.localeCompare(b.created_at) || a.transaction_id.localeCompare(b.transaction_id);
 }
 export function buildReport(records: TransactionRecord[], today: string, reference: AgeReference): FinancialReport {
-  const rows = records.filter(row => row.transaction_date <= today).toSorted(transactionOrder);
+  return reportFromChronologicalRows(records.toSorted(transactionOrder), today, reference);
+}
+
+export function reportFromChronologicalRows(records: TransactionRecord[], today: string, reference: AgeReference): FinancialReport {
+  const rows = records.filter(row => row.transaction_date <= today);
   const birthday = estimatedBirthDate(reference);
   const currentAge = birthday ? ageAt(today, birthday) : null;
   const groups = new Map<number | null, { income: bigint; count: number }>();
-  const buckets = new Map<string, TransactionRecord[]>();
+  const buckets = new Map<string, bigint[]>();
   let totalIncome = BigInt("0"), balance = BigInt("0"), monthlyIncome = BigInt("0"), monthlyExpenses = BigInt("0");
   for (const row of rows) {
     const month = row.transaction_date.slice(0, 7);
     if (!buckets.has(month)) buckets.set(month, []);
-    buckets.get(month)!.push(row);
     const amount = toPaise(row.amount);
     const income = row.transaction_type === "Income";
-    balance += income ? amount : -amount;
+    const change = income ? amount : -amount;
+    buckets.get(month)!.push(change);
+    balance += change;
     if (income) totalIncome += amount;
     if (month === today.slice(0, 7)) { if (income) monthlyIncome += amount; else monthlyExpenses += amount; }
     if (birthday && income) {
@@ -45,10 +50,10 @@ export function buildReport(records: TransactionRecord[], today: string, referen
       const open = running;
       let high = open, low = open, income = BigInt("0"), expenses = BigInt("0");
       const entries = buckets.get(month) ?? [];
-      for (const row of entries) {
-        const amount = toPaise(row.amount);
-        if (row.transaction_type === "Income") { income += amount; running += amount; }
-        else { expenses += amount; running -= amount; }
+      for (const change of entries) {
+        if (change > BigInt(0)) income += change;
+        else expenses -= change;
+        running += change;
         if (running > high) high = running;
         if (running < low) low = running;
       }
