@@ -84,7 +84,6 @@ export default function PlanningWorkspace({ module, data }: { module: "goals" | 
           </article>;
         })}</div><div className="mt-4 flex items-center justify-between text-xs text-zinc-500"><span>Page {page} of {pages}</span><div className="flex gap-2"><button className="btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn-secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button></div></div>
       </>}
-      <p className="mt-5 text-[11px] leading-relaxed text-zinc-500">Pausing stops new occurrences; existing unpaid dates remain. Cancelling removes future projections while preserving due/overdue obligations and paid history. This app records payments you make elsewhere.</p>
     </>}
     {modal && <PlanningDialog modal={modal} data={data} onClose={() => setModal(null)} onSaved={text => { setModal(null); setMessage(text); }} />}
   </>;
